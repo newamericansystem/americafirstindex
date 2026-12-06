@@ -12,7 +12,7 @@ const Env = z.object({
   SESSION_SECRET: z.string().min(32),
   PUBLIC_WEB_ORIGIN: z.string().url(),
   ALLOWED_ORIGINS: z.string().default(''), // comma-separated; supports one leading-wildcard host pattern
-  CONGRESS_API_KEY: optional(z.string()), // required from step 4
+  CONGRESS_API_KEY: optional(z.string()), // required in dev/prod (refined below)
   AZURE_MAPS_KEY: optional(z.string()), // required from step 7
   ACS_CONNECTION_STRING: optional(z.string()), // required from step 10 in dev/prod
   MAIL_FROM: optional(z.string()),
@@ -23,6 +23,10 @@ const Env = z.object({
   ENTRA_TENANT_ID: optional(z.string()),
   ENTRA_ADMIN_API_CLIENT_ID: optional(z.string()),
   APPLICATIONINSIGHTS_CONNECTION_STRING: optional(z.string()),
+}).superRefine((env, ctx) => {
+  if (env.APP_ENV !== 'local' && !env.CONGRESS_API_KEY) {
+    ctx.addIssue({ code: 'custom', path: ['CONGRESS_API_KEY'], message: 'required outside local development' });
+  }
 });
 
 export type Config = z.infer<typeof Env>;

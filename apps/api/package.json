@@ -12,6 +12,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts"
   },
   "dependencies": {
+    "@afi/congress": "^0.0.0",
     "@afi/db": "^0.0.0",
     "@afi/shared": "^0.0.0",
     "@azure/monitor-opentelemetry": "^1.21.0",

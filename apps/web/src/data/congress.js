@@ -1,26 +1,10 @@
 import { toMapDistKey } from '@afi/shared';
+import { api } from '../lib/api';
 
 export { toMapDistKey };
 
-const API_KEY = import.meta.env.VITE_CONGRESS_API_KEY;
-const BASE    = 'https://api.congress.gov/v3';
-
 /** Cached map: distKey → { role, final } */
 let houseRatingsCache = null;
-
-function qs(params) {
-  return new URLSearchParams({ format: 'json', api_key: API_KEY, ...params }).toString();
-}
-
-/** "Last, First M." → "First M. Last" */
-function parseName(raw) {
-  if (!raw) return '';
-  const comma = raw.indexOf(',');
-  if (comma === -1) return raw.trim();
-  const last  = raw.slice(0, comma).trim();
-  const first = raw.slice(comma + 1).trim();
-  return first ? `${first} ${last}` : last;
-}
 
 /**
  * Parse a single CSV line, respecting double-quoted fields.
@@ -109,24 +93,18 @@ export function finalColorBucket(final) {
   return 'green';
 }
 
-/** Normalize a raw member object from the Congress API into a card shape. */
+/** Normalize a member from the AFI API into a card shape. */
 function normalizeMember(raw, overrideDistKey = null) {
-  const state    = raw.state ?? '';
-  let district   = raw.district ?? null;
-  if (district != null && district !== '' && !Number.isNaN(Number(district))) {
-    district = Number(district);
-  }
-  const distKey  = overrideDistKey
-    ?? (district != null ? `${state}-${district}` : null);
+  const distKey = overrideDistKey ?? raw.distKey ?? null;
   const rating = distKey ? getHouseRating(distKey) : null;
   return {
     bioguideId: raw.bioguideId,
-    name:       parseName(raw.name),
-    state,
-    district,
+    name:       raw.name ?? '',
+    state:      raw.state ?? '',
+    district:   raw.district ?? null,
     distKey,
-    party:      raw.partyName ?? '',
-    imageUrl:   raw.depiction?.imageUrl ?? null,
+    party:      raw.party ?? '',
+    imageUrl:   raw.imageUrl ?? null,
     role:       rating?.role ?? null,
     final:      rating?.final ?? null,
     url:        raw.url ?? null,
@@ -138,31 +116,24 @@ function normalizeMember(raw, overrideDistKey = null) {
  */
 export async function fetchMemberByBioguideId(bioguideId, overrideDistKey = null) {
   await loadHouseRatings();
-  const res = await fetch(`${BASE}/member/${encodeURIComponent(bioguideId)}?${qs()}`);
-  if (!res.ok) throw new Error(`${res.status} for ${bioguideId}`);
-  const json = await res.json();
-  const raw  = json.member ?? json;
-  return normalizeMember({ ...raw, bioguideId }, overrideDistKey);
+  const member = await api(`/v1/members/${encodeURIComponent(bioguideId)}`);
+  return normalizeMember(member, overrideDistKey);
 }
 
 /**
- * Fetch a single member by state abbreviation + district number.
- * Uses the path-based /member/{stateCode}/{district} endpoint.
+ * Fetch the current House member for a state abbreviation + district number.
+ * Returns null for vacant seats.
  */
 export async function fetchMemberByDistrict(state, district) {
   await loadHouseRatings();
-  const res = await fetch(
-    `${BASE}/member/${encodeURIComponent(state)}/${encodeURIComponent(district)}?${qs()}`
-  );
-  if (!res.ok) throw new Error(`${res.status} fetching ${state}-${district}`);
-  const json    = await res.json();
-  const members = json.members ?? [];
-  if (!members.length) return null;
   const mapKey = toMapDistKey(`${state}-${district}`) ?? `${state}-${district}`;
-  return normalizeMember(
-    { ...members[0], state: members[0].state ?? state, district: members[0].district ?? district },
-    mapKey
-  );
+  try {
+    const member = await api(`/v1/members/by-district/${encodeURIComponent(mapKey)}`);
+    return normalizeMember(member, mapKey);
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
 }
 
 /**
@@ -170,12 +141,9 @@ export async function fetchMemberByDistrict(state, district) {
  * Returns an array of bill objects: { title, type, number, introducedDate, url }
  */
 export async function fetchSponsoredLegislation(bioguideId, limit = 10) {
-  const res = await fetch(
-    `${BASE}/member/${bioguideId}/sponsored-legislation?${qs({ limit })}`
+  const { bills = [] } = await api(
+    `/v1/members/${encodeURIComponent(bioguideId)}/legislation?limit=${encodeURIComponent(limit)}`
   );
-  if (!res.ok) throw new Error(`${res.status} fetching legislation for ${bioguideId}`);
-  const json  = await res.json();
-  const bills = json.sponsoredLegislation ?? [];
   return bills.map((b) => ({
     title:          b.title ?? '(No title)',
     type:           b.type  ?? '',

@@ -150,16 +150,16 @@ Tests: route tests with a seeded database and a mocked `CongressClient` (inject 
 
 ## Part E — Web app changes
 
-- [ ] Rewrite the three fetch functions in `apps/web/src/data/congress.js` to call the API through `api()` from
+- [x] Rewrite the three fetch functions in `apps/web/src/data/congress.js` to call the API through `api()` from
       `src/lib/api.js`:
   - `fetchMemberByBioguideId(id, overrideDistKey)` → `GET /v1/members/{id}`; normalize to the existing shape
     (`role` and `final` still come from `getHouseRating(distKey)`).
   - `fetchMemberByDistrict(state, district)` → `GET /v1/members/by-district/{toMapDistKey(state-district)}`;
     return `null` on 404.
   - `fetchSponsoredLegislation(id, limit)` → `GET /v1/members/{id}/legislation?limit={limit}`.
-- [ ] Delete `API_KEY`, `BASE`, and `qs()` from `congress.js`. Remove `VITE_CONGRESS_API_KEY` from
+- [x] Delete `API_KEY`, `BASE`, and `qs()` from `congress.js`. Remove `VITE_CONGRESS_API_KEY` from
       `apps/web/.env.example` (CI never received it — see step 3).
-- [ ] Remove `https://api.congress.gov` from the CSP `connect-src` in `staticwebapp.config.json`.
+- [x] Remove `https://api.congress.gov` from the CSP `connect-src` in `staticwebapp.config.json`.
 
 ## Part F — Rollout
 

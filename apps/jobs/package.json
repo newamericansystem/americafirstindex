@@ -5,15 +5,19 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
-    "start": "func start"
+    "start": "func start",
+    "job": "tsx src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
     "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "@afi/congress": "^0.0.0",
     "@afi/db": "^0.0.0",
+    "@afi/shared": "^0.0.0",
     "@azure/functions": "^4.17.1",
     "drizzle-orm": "^0.45.4"
   }

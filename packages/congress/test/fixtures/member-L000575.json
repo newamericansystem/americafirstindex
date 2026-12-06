@@ -1,0 +1,146 @@
+{
+  "member": {
+    "addressInformation": {
+      "city": "Washington",
+      "district": "DC",
+      "officeAddress": "731 Hart Senate Office Building  Washington, DC 20510",
+      "phoneNumber": "(202) 224-5754",
+      "zipCode": 20515
+    },
+    "bioguideId": "L000575",
+    "birthYear": "1968",
+    "cosponsoredLegislation": {
+      "count": 2445,
+      "url": "https://api.congress.gov/v3/member/L000575/cosponsored-legislation"
+    },
+    "currentMember": true,
+    "depiction": {
+      "attribution": "<a href=\"http://www.senate.gov/artandhistory/history/common/generic/Photo_Collection_of_the_Senate_Historical_Office.htm\">Courtesy U.S. Senate Historical Office</a>",
+      "imageUrl": "https://www.congress.gov/img/member/l000575_200.jpg"
+    },
+    "directOrderName": "James Lankford",
+    "firstName": "James",
+    "honorificName": "Mr.",
+    "invertedOrderName": "Lankford, James",
+    "lastName": "Lankford",
+    "leadership": [
+      {
+        "congress": 113,
+        "type": "Republican Policy Committee Chairman"
+      }
+    ],
+    "officialWebsiteUrl": "https://www.lankford.senate.gov",
+    "partyHistory": [
+      {
+        "partyAbbreviation": "R",
+        "partyName": "Republican",
+        "startYear": 2011
+      }
+    ],
+    "previousNames": [
+      {
+        "directOrderName": "James Lankford",
+        "endDate": "2025-02-15T09:44:59Z",
+        "firstName": "James",
+        "honorificName": "Mr.",
+        "invertedOrderName": "Lankford, James",
+        "lastName": "Lankford",
+        "startDate": "2011-01-03T05:00:00Z"
+      },
+      {
+        "directOrderName": "James Lankford",
+        "firstName": "James",
+        "honorificName": "Mr.",
+        "invertedOrderName": "Lankford, James",
+        "lastName": "Lankford",
+        "startDate": "2025-02-15T09:45:00Z"
+      }
+    ],
+    "sponsoredLegislation": {
+      "count": 685,
+      "url": "https://api.congress.gov/v3/member/L000575/sponsored-legislation"
+    },
+    "state": "Oklahoma",
+    "terms": [
+      {
+        "chamber": "House of Representatives",
+        "congress": 112,
+        "district": 5,
+        "endYear": 2013,
+        "memberType": "Representative",
+        "startYear": 2011,
+        "stateCode": "OK",
+        "stateName": "Oklahoma"
+      },
+      {
+        "chamber": "House of Representatives",
+        "congress": 113,
+        "district": 5,
+        "endYear": 2015,
+        "memberType": "Representative",
+        "startYear": 2013,
+        "stateCode": "OK",
+        "stateName": "Oklahoma"
+      },
+      {
+        "chamber": "Senate",
+        "congress": 114,
+        "endYear": 2017,
+        "memberType": "Senator",
+        "startYear": 2015,
+        "stateCode": "OK",
+        "stateName": "Oklahoma"
+      },
+      {
+        "chamber": "Senate",
+        "congress": 115,
+        "endYear": 2019,
+        "memberType": "Senator",
+        "startYear": 2017,
+        "stateCode": "OK",
+        "stateName": "Oklahoma"
+      },
+      {
+        "chamber": "Senate",
+        "congress": 116,
+        "endYear": 2021,
+        "memberType": "Senator",
+        "startYear": 2019,
+        "stateCode": "OK",
+        "stateName": "Oklahoma"
+      },
+      {
+        "chamber": "Senate",
+        "congress": 117,
+        "endYear": 2023,
+        "memberType": "Senator",
+        "startYear": 2021,
+        "stateCode": "OK",
+        "stateName": "Oklahoma"
+      },
+      {
+        "chamber": "Senate",
+        "congress": 118,
+        "endYear": 2025,
+        "memberType": "Senator",
+        "startYear": 2023,
+        "stateCode": "OK",
+        "stateName": "Oklahoma"
+      },
+      {
+        "chamber": "Senate",
+        "congress": 119,
+        "memberType": "Senator",
+        "startYear": 2025,
+        "stateCode": "OK",
+        "stateName": "Oklahoma"
+      }
+    ],
+    "updateDate": "2026-11-01T11:31:13Z"
+  },
+  "request": {
+    "bioguideId": "l000575",
+    "contentType": "application/json",
+    "format": "json"
+  }
+}

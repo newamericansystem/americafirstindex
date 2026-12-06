@@ -1,0 +1,58 @@
+{
+  "pagination": {
+    "count": 88,
+    "next": "https://api.congress.gov/v3/member/G000594/sponsored-legislation?offset=3&limit=3&format=json"
+  },
+  "request": {
+    "bioguideId": "g000594",
+    "contentType": "application/json",
+    "format": "json"
+  },
+  "sponsoredLegislation": [
+    {
+      "congress": 119,
+      "introducedDate": "2026-02-17",
+      "latestAction": {
+        "actionDate": "2026-02-17",
+        "text": "Referred to the House Committee on Armed Services."
+      },
+      "number": "7593",
+      "policyArea": {
+        "name": "Armed Forces and National Security"
+      },
+      "title": "Reserve Forces Travel Fairness Act",
+      "type": "HR",
+      "url": "https://api.congress.gov/v3/bill/119/hr/7593?format=json"
+    },
+    {
+      "congress": 119,
+      "introducedDate": "2026-01-30",
+      "latestAction": {
+        "actionDate": "2026-02-02",
+        "text": "Referred to the Subcommittee on Border Security and Enforcement."
+      },
+      "number": "7285",
+      "policyArea": {
+        "name": "Crime and Law Enforcement"
+      },
+      "title": "Bulletproof Law Enforcement Vehicles Act",
+      "type": "HR",
+      "url": "https://api.congress.gov/v3/bill/119/hr/7285?format=json"
+    },
+    {
+      "congress": 119,
+      "introducedDate": "2026-01-15",
+      "latestAction": {
+        "actionDate": "2026-01-15",
+        "text": "Referred to the House Committee on the Judiciary."
+      },
+      "number": "7098",
+      "policyArea": {
+        "name": "Immigration"
+      },
+      "title": "Homeland Threat Response Act",
+      "type": "HR",
+      "url": "https://api.congress.gov/v3/bill/119/hr/7098?format=json"
+    }
+  ]
+}
