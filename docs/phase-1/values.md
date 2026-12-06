@@ -145,7 +145,7 @@ Zone hosted at GoDaddy. Captured with `dig`; GoDaddy may hold records not visibl
 
 No MX, AAAA, CAA, or apex TXT records exist.
 
-### Step 3 custom domain changes (planned 2026-11-26)
+### Step 3 custom domain changes (applied 2026-11-26 to 2026-12-06)
 
 `api` was found to have its own `A 20.118.56.16` record (not in the table above; a random subdomain does not
 resolve, so there is no wildcard). The App Service domain verification ID is subscription-wide, so `asuid.api`
@@ -158,7 +158,12 @@ carries the same value as the legacy `asuid` record.
 | Replace `A 20.118.56.16` | `@` | A | `20.3.34.31` (`stapp-afi-prod` `stableInboundIP`) |
 | Replace `CNAME americafirstindex.us` | `www` | CNAME | `kind-smoke-0c6d3c21e.6.azurestaticapps.net` |
 | Delete | `asuid` | TXT | legacy apex verification |
-| Add (value issued by Azure) | `@` | TXT | SWA apex validation token |
+| Add | `@` | TXT | `_fwm0ifxer6q6f88socmlsno6c4i3oql` (SWA apex validation token) |
+
+Result: `api.americafirstindex.us`, `americafirstindex.us`, and `www.americafirstindex.us` all serve over HTTPS with
+Azure-managed certificates (auto-renewed). The apex TXT token is only needed for validation; a first token expired
+unvalidated, and re-adding the domain issued the token above. `az webapp config ssl bind` crashes in az 2.93.0, so the
+API certificate was bound with a `PUT` to `hostNameBindings/api.americafirstindex.us` (`sslState: SniEnabled`).
 
 ### Email sender records (added step 2, verified 2026-11-26)
 
