@@ -1,0 +1,87 @@
+name: Ops
+
+# One-off data tasks against dev or prod. Runs as the GitHub deploy identity, so prod keeps its approval
+# gate and developers need no personal Azure roles.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        type: choice
+        options: [dev, prod]
+        default: dev
+        required: true
+      task:
+        description: Task to run
+        type: choice
+        options:
+          - seed-legacy
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: ops-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      AZURE_RG: ${{ vars.AZURE_RG }}
+      FIREWALL_RULE: gh-ops-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Resolve resource names
+        run: |
+          set -euo pipefail
+          {
+            echo "PG_SERVER=$(az postgres flexible-server list -g "$AZURE_RG" --query '[0].name' -o tsv)"
+            echo "KEY_VAULT=$(az keyvault list -g "$AZURE_RG" --query '[0].name' -o tsv)"
+            echo "STORAGE_ACCOUNT_NAME=$(az storage account list -g "$AZURE_RG" --query "[?starts_with(name, 'stafi')].name | [0]" -o tsv)"
+          } | tee -a "$GITHUB_ENV"
+
+      - name: Open Postgres firewall for this runner
+        run: |
+          set -euo pipefail
+          IP=$(curl -fsS https://api.ipify.org)
+          az postgres flexible-server firewall-rule create -g "$AZURE_RG" --server-name "$PG_SERVER" \
+            --name "$FIREWALL_RULE" --start-ip-address "$IP" --end-ip-address "$IP" -o none
+
+      - name: Run ${{ inputs.task }}
+        env:
+          TASK: ${{ inputs.task }}
+        run: |
+          set -euo pipefail
+          DATABASE_URL=$(az keyvault secret show --vault-name "$KEY_VAULT" -n database-url --query value -o tsv)
+          echo "::add-mask::$DATABASE_URL"
+          export DATABASE_URL
+          case "$TASK" in
+            seed-legacy) npm run seed:legacy -w @afi/api ;;
+            *) echo "::error::Unknown task $TASK"; exit 1 ;;
+          esac
+
+      - name: Close Postgres firewall
+        if: always()
+        run: |
+          if [ -n "${PG_SERVER:-}" ]; then
+            az postgres flexible-server firewall-rule delete -g "$AZURE_RG" --server-name "$PG_SERVER" \
+              --name "$FIREWALL_RULE" --yes -o none || true
+          fi

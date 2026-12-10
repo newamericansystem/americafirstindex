@@ -13,8 +13,8 @@ await build({
   format: 'esm',
   packages: 'bundle',
   sourcemap: true,
-  // Native packages go here once they exist (sharp, step 5).
-  external: [],
+  // Native packages; deploy.yml installs them into the artifact for linux-x64.
+  external: ['sharp'],
   define: {
     'process.env.GIT_SHA': JSON.stringify(process.env.GIT_SHA ?? 'local'),
   },

@@ -7,14 +7,12 @@ import {
   loadHouseRatings,
   finalColorBucket,
 } from '../../data/congress';
-import { ENDORSED, getEndorsedCards } from '../../data/endorsements';
+import { loadEndorsements } from '../../data/endorsements';
 import logoSrc from '../../assets/logo.jpg';
 import CandidateCarousel from './CandidateCarousel';
 import CandidateView from './CandidateView';
 import EndorsedView from './EndorsedView';
 import './EndorsedMap.css';
-
-const CAROUSEL_CARDS = getEndorsedCards();
 
 const RATING_COLORS = {
   green:  { r: 92,  g: 200, b: 64  },
@@ -140,15 +138,26 @@ export default function EndorsedMap() {
   const [loadingLeg,    setLoadingLeg]    = useState(false);
   const [geo,           setGeo]           = useState(null);
   const [ratings,       setRatings]       = useState(null);
+  const [endorsed,      setEndorsed]      = useState([]);
+  const [loadingEndorsed, setLoadingEndorsed] = useState(true);
 
   const camRef         = useRef({ x: 0, y: 0, zoom: 1 });
   const targetCamRef   = useRef({ x: 0, y: 0, zoom: 1 });
   const selectedKeyRef = useRef(null);
   const zoomFnRef      = useRef(null);
+  const endorsedByKey  = useRef(new Map());              // distKey → endorsed card
 
-  // Load geo + house ratings on mount
+  // Load geo, house ratings, and endorsements on mount. Missing ratings or endorsements
+  // leave the map unrated / the carousel empty rather than blocking the map.
   useEffect(() => {
-    Promise.all([loadGeo(), loadHouseRatings()]).then(([g, r]) => {
+    const endorsements = loadEndorsements()
+      .catch(() => [])
+      .then((cards) => {
+        endorsedByKey.current = new Map(cards.map((c) => [c.distKey, c]));
+        setEndorsed(cards);
+        setLoadingEndorsed(false);
+      });
+    Promise.all([loadGeo(), loadHouseRatings().catch(() => ({})), endorsements]).then(([g, r]) => {
       setGeo(g);
       setRatings(r);
     });
@@ -323,15 +332,8 @@ export default function EndorsedMap() {
       setLegislation([]);
       setLoadingLeg(false);
 
-      const endorsedMeta = ENDORSED[feat.key];
-      if (endorsedMeta) {
-        const card = CAROUSEL_CARDS.find((c) => c.distKey === feat.key) ?? {
-          distKey: feat.key,
-          state: stateAbbr,
-          district: Number(distNum),
-          ...endorsedMeta,
-          imageUrl: null,
-        };
+      const card = endorsedByKey.current.get(feat.key);
+      if (card) {
         setEndorsedView(card);
         if (card.bioguideId) {
           fetchMemberByBioguideId(card.bioguideId, feat.key)
@@ -699,7 +701,8 @@ export default function EndorsedMap() {
 
         <div className="map-wrap">
           <CandidateCarousel
-            cards={CAROUSEL_CARDS}
+            cards={endorsed}
+            loading={loadingEndorsed}
             activeCard={(endorsedView ?? activeCard)?.distKey ?? null}
             onCardClick={handleCardClick}
           />

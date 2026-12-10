@@ -30,6 +30,16 @@ npm run job -w @afi/jobs -- syncMemberBills   # optional; the API also fetches l
 The CLI reads `apps/jobs/local.settings.json`. Set `MEMBER_DETAIL_BATCH=600` in it to fill every member's
 contact details in one run.
 
+Load the initial House ratings (from `data/seed/ratings/house-initial.csv`) once Docker is up and migrations
+have run. Run it after the member sync so ratings link to members. It is idempotent:
+
+```sh
+npm run seed:legacy -w @afi/api
+```
+
+Endorsement photos and archived CSVs go to Azurite; the API creates the `media` (public) and `uploads`
+(private) containers on first use.
+
 ## Run
 
 ```sh
@@ -81,4 +91,10 @@ npm test
 ```
 
 API and `@afi/congress` tests start a throwaway PostGIS container. To use an existing database instead, set
-`TEST_DATABASE_URL` (CI does this with a service container). Tests apply migrations to it.
+`TEST_DATABASE_URL` (CI does this with a service container). Tests apply migrations to it. API tests also
+start an Azurite container for the media service (or use `TEST_AZURITE_CONNECTION_STRING`).
+
+## Data tasks in dev/prod
+
+Run `.github/workflows/ops.yml` from the Actions tab (inputs: `environment`, `task`). It runs as the GitHub
+deploy identity, so no personal Azure roles are needed, and prod still requires approval.
