@@ -5,8 +5,8 @@ import { memberBills, members } from '@afi/db';
 import { insertMemberIfMissing, normalizeMemberDetail, refreshMemberBills } from '@afi/congress';
 import { parseDistKey } from '@afi/shared';
 import { badRequest, HttpError, notFound } from '../lib/http-errors.ts';
+import { bioguideIdParam as bioguideId } from '../lib/params.ts';
 
-const BIOGUIDE_ID = /^[A-Z]\d{6}$/;
 const BILLS_TTL_MS = 24 * 60 * 60 * 1000;
 const UPSTREAM_TIMEOUT_MS = 8_000;
 const UNKNOWN_ID_TTL_MS = 60 * 60 * 1000;
@@ -32,12 +32,6 @@ function toResponse(m: MemberRow) {
     phone: m.phone,
     officeAddress: m.officeAddress,
   };
-}
-
-function bioguideId(raw: string): string {
-  const id = raw.toUpperCase();
-  if (!BIOGUIDE_ID.test(id)) throw badRequest('Invalid bioguide ID');
-  return id;
 }
 
 /** Concurrent callers with the same key share one in-flight promise. */

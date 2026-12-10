@@ -119,7 +119,7 @@ Rules:
 - Category scores: integers 0–100 or blank; `Aggregate`, `Final`: 0–1 or blank/`-`; `Adjustment`: number or `-`/blank → null.
 - Duplicate district → error.
 - Unit tests: parse the real `house.csv` (copy to `packages/shared/test/fixtures/house.csv`) with zero errors and
-  the expected row count (218 at the time of writing); quoted fields with commas; BOM; bad numbers.
+  the expected row count (219); quoted fields with commas; BOM; bad numbers.
 
 API service `apps/api/src/services/ratings.ts`:
 - `importRatingsCsv({ text, filename, label, actor })`:
@@ -174,7 +174,7 @@ Run it in each environment:
 
 ## Part F — Web app changes (same PR; run the seed in each environment right after it deploys)
 
-- [ ] `apps/web/src/data/endorsements.js`: replace the hard-coded object and `import.meta.glob` with:
+- [x] `apps/web/src/data/endorsements.js`: replace the hard-coded object and `import.meta.glob` with:
 
 ```js
 let cache = null;
@@ -185,30 +185,31 @@ export async function loadEndorsements() {
 export async function getEndorsedCards() { return loadEndorsements(); } // same card shape as before
 ```
 
-- [ ] `EndorsedMap.jsx` currently reads `ENDORSED[feat.key]` synchronously and builds `CAROUSEL_CARDS` at module
+- [x] `EndorsedMap.jsx` currently reads `ENDORSED[feat.key]` synchronously and builds `CAROUSEL_CARDS` at module
       load. Change it to load endorsements in the existing mount effect (`Promise.all([loadGeo(), loadHouseRatings(), loadEndorsements()])`),
       store them in state plus a `Map` keyed by `distKey` in a ref, and use that map wherever `ENDORSED` or
       `CAROUSEL_CARDS` was used. Pass the list to `CandidateCarousel` along with `loading` (true until the
       request settles). The carousel already shows skeletons while `loading` and "No endorsed candidates yet."
       for an empty list; an endorsements request failure should fall through to the empty state, not break the map.
-- [ ] `apps/web/src/data/congress.js`: `loadHouseRatings()` fetches `/v1/ratings/house` and returns the same
+- [x] `apps/web/src/data/congress.js`: `loadHouseRatings()` fetches `/v1/ratings/house` and returns the same
       `{ [distKey]: { role, final } }` map (plus the extra fields). Remove `parseHouseCsv` and `parseCsvLine` from the web app.
-- [ ] Delete `apps/web/public/ratings/house.csv` (the seed copy lives in `data/seed/`). `apps/web/src/assets/endorsements/` is already gone.
-- [ ] Update `CandidateView`/`EndorsedView` only if field names changed (they should not). `EndorsedView` already shows
-      "This seat is currently vacant." when an endorsement's `bioguideId` is `null`; keep that behavior.
+- [x] Delete `apps/web/public/ratings/house.csv` (the seed copy lives in `data/seed/`). `apps/web/src/assets/endorsements/` is already gone.
+- [x] Update `CandidateView`/`EndorsedView` only if field names changed (they did not). `EndorsedView` shows
+      "This seat is currently vacant." when an endorsement's `bioguideId` is `null` (added in this step; the
+      `fix/tx23-vacant` branch that first had it was never merged).
 
 ## Verification
 
-- [ ] `npm test` passes (CSV parser, import service, routes with seeded DB, media service against Azurite).
+- [x] `npm test` passes (CSV parser, import service, routes with seeded DB, media service against Azurite).
 - [ ] Dev and prod: `GET /v1/endorsements` returns `[]`, and the carousel shows "No endorsed candidates yet."
-- [ ] Route test: a seeded published endorsement with a photo returns a working `imageUrl` (media service against Azurite).
-- [ ] Route test: an endorsement whose seat has no current member returns `bioguideId: null`; after inserting a current
+- [x] Route test: a seeded published endorsement with a photo returns a working `imageUrl` (media service against Azurite).
+- [x] Route test: an endorsement whose seat has no current member returns `bioguideId: null`; after inserting a current
       member for that `distKey`, the same endorsement returns that member's ID with no content change.
 - [ ] `GET /v1/ratings/house` returns the same number of districts as the CSV; spot-check `TX-26` final `1.0000`, `AZ-5` `0.8675`.
 - [ ] The map colors and member cards match the pre-change local build (compare screenshots of the full map, LA-5,
       TX-23, and an unrated district). Until the seed runs in an environment, its map shows no ratings — acceptable.
       The endorsed dual view is verified in step 6, once an endorsement can be created.
-- [ ] `apps/web/dist-prod` contains no `ratings/` folder and no endorsement images.
+- [x] `apps/web/dist-prod` contains no `ratings/` folder and no endorsement images.
 
 ## Acceptance criteria
 

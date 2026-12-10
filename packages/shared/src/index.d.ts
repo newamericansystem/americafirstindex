@@ -14,3 +14,32 @@ export declare function formatCsvDistrict(
   dist: District,
   atLargeStates?: readonly string[]
 ): string | null;
+
+export interface RatingRow {
+  /** 1-based physical line in the CSV. */
+  line: number;
+  /** Map key, e.g. "AZ-5". */
+  distKey: string;
+  role: string | null;
+  immigration: number | null;
+  economy: number | null;
+  social: number | null;
+  foreign: number | null;
+  aggregate: number | null;
+  adjustment: number | null;
+  final: number | null;
+}
+
+export interface CsvIssue {
+  line: number;
+  message: string;
+}
+
+export interface RatingsCsvResult {
+  rows: RatingRow[];
+  errors: CsvIssue[];
+  warnings: CsvIssue[];
+}
+
+export declare function parseCsvLine(line: string): string[];
+export declare function parseRatingsCsv(text: string): RatingsCsvResult;

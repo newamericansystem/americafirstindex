@@ -131,7 +131,7 @@ export default function EndorsedView({
                 <div className="cv-header-row">
                   <div className="cv-photo-col">
                     {endorsed.imageUrl && (
-                      <img className="cv-photo" src={endorsed.imageUrl} alt={endorsed.name} />
+                      <img className="cv-photo" src={endorsed.imageUrl} alt={endorsed.photoAlt || endorsed.name} />
                     )}
                     {endorsed.role && <p className="cv-role">{endorsed.role}</p>}
                   </div>
@@ -187,6 +187,10 @@ export default function EndorsedView({
                 </div>
                 <div className="cv-divider" />
                 <LegislationList legislation={legislation} loading={loadingLegislation} />
+              </div>
+            ) : endorsed && !endorsed.bioguideId ? (
+              <div className="cv-loading">
+                <span>This seat is currently vacant.</span>
               </div>
             ) : (
               <div className="cv-loading">

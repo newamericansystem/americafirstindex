@@ -89,7 +89,7 @@ export default function CandidateCarousel({ cards, activeCard, onCardClick, load
           >
             {displayCards.map((card, idx) => (
               <div
-                key={`${card.bioguideId}-${idx}`}
+                key={`${card.id}-${idx}`}
                 id={idx < cards.length ? card.distKey : undefined}
                 className={`mp-card${activeCard === card.distKey ? ' active' : ''}`}
                 onClick={() => onCardClick(card)}
@@ -99,7 +99,7 @@ export default function CandidateCarousel({ cards, activeCard, onCardClick, load
                     <img
                       className="mp-photo"
                       src={card.imageUrl}
-                      alt={card.name}
+                      alt={card.photoAlt || card.name}
                       loading="lazy"
                     />
                   )}

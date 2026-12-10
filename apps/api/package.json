@@ -9,13 +9,16 @@
     "start": "node dist/server.js",
     "test": "vitest run",
     "db:generate": "npm run db:generate -w @afi/db",
-    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
+    "seed:legacy": "tsx --env-file-if-exists=.env scripts/seed-legacy-content.ts"
   },
   "dependencies": {
     "@afi/congress": "^0.0.0",
     "@afi/db": "^0.0.0",
     "@afi/shared": "^0.0.0",
+    "@azure/identity": "^4.14.1",
     "@azure/monitor-opentelemetry": "^1.21.0",
+    "@azure/storage-blob": "^12.34.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.0",
@@ -25,9 +28,11 @@
     "fastify": "^5.12.8",
     "fastify-plugin": "^6.0.1",
     "pg": "^8.23.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@testcontainers/azurite": "^12.2.2",
     "@testcontainers/postgresql": "^12.2.2",
     "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",

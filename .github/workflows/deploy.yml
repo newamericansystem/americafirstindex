@@ -61,7 +61,10 @@ jobs:
         run: |
           mkdir -p out/api out/jobs
           cp -R apps/api/dist out/api/dist
-          echo '{ "private": true, "type": "module" }' > out/api/package.json
+          # Externals from apps/api/build.mjs, pinned to the versions the build and tests used.
+          SHARP_VERSION=$(node -p "require('./package-lock.json').packages['node_modules/sharp'].version")
+          echo "{ \"private\": true, \"type\": \"module\", \"dependencies\": { \"sharp\": \"$SHARP_VERSION\" } }" > out/api/package.json
+          (cd out/api && npm install --omit=dev --os=linux --cpu=x64 --libc=glibc --no-audit --no-fund)
           cp -R apps/jobs/dist out/jobs/dist
           cp apps/jobs/host.json out/jobs/host.json
           echo '{ "name": "afi-jobs", "private": true, "main": "dist/index.js" }' > out/jobs/package.json

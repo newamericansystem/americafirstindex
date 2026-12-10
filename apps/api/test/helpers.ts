@@ -13,6 +13,11 @@ export function testConfig(overrides: Partial<Record<keyof Config, string>> = {}
   });
 }
 
+/** Config whose media service points at the test Azurite instance. */
+export function storageTestConfig(overrides: Parameters<typeof testConfig>[0] = {}): Config {
+  return testConfig({ AZURE_STORAGE_CONNECTION_STRING: inject('azuriteConnectionString'), ...overrides });
+}
+
 export function testApp(overrides: Parameters<typeof testConfig>[0] = {}) {
   return buildApp({ config: testConfig(overrides), logger: false });
 }

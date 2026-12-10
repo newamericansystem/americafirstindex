@@ -9,6 +9,9 @@ import errorsPlugin from './plugins/errors.ts';
 import healthRoutes from './routes/health.ts';
 import configRoutes from './routes/config.ts';
 import memberRoutes from './routes/members.ts';
+import endorsementRoutes from './routes/endorsements.ts';
+import ratingRoutes from './routes/ratings.ts';
+import { createMediaService, type MediaService } from './services/media.ts';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -16,6 +19,8 @@ declare module 'fastify' {
     db: Db;
     /** Null when no Congress.gov key is configured (local dev); routes then serve stored data only. */
     congress: CongressSource | null;
+    /** Null when no storage account or Azurite connection is configured. */
+    media: MediaService | null;
   }
 }
 
@@ -52,6 +57,7 @@ export async function buildApp({ config, logger = true, congressClient }: BuildA
   app.decorate('config', config);
   app.decorate('db', db);
   app.decorate('congress', congressClient !== undefined ? congressClient : defaultCongressClient(app, config));
+  app.decorate('media', createMediaService(config));
   app.addHook('onClose', async () => {
     await pool.end();
   });
@@ -64,6 +70,8 @@ export async function buildApp({ config, logger = true, congressClient }: BuildA
   await app.register(healthRoutes);
   await app.register(configRoutes);
   await app.register(memberRoutes);
+  await app.register(endorsementRoutes);
+  await app.register(ratingRoutes);
 
   return app;
 }
