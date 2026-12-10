@@ -19,16 +19,16 @@ function SkeletonCard() {
   );
 }
 
-export default function CandidateCarousel({ cards, activeCard, onCardClick }) {
+export default function CandidateCarousel({ cards, activeCard, onCardClick, loading = false }) {
   const containerRef = useRef(null);
   const trackRef     = useRef(null);
   const [revolving, setRevolving] = useState(false);
   const [duration,  setDuration]  = useState(20);
 
-  const loading = cards.length === 0;
+  const empty = !loading && cards.length === 0;
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || empty) return;
     const container = containerRef.current;
     const track     = trackRef.current;
     if (!container || !track) return;
@@ -59,7 +59,7 @@ export default function CandidateCarousel({ cards, activeCard, onCardClick }) {
     measure();
 
     return () => ro.disconnect();
-  }, [cards, loading]);
+  }, [cards, loading, empty]);
 
   const displayCards = revolving ? [...cards, ...cards] : cards;
 
@@ -70,7 +70,9 @@ export default function CandidateCarousel({ cards, activeCard, onCardClick }) {
         <p className="mp-sub">
           {loading
             ? 'Loading endorsed candidates\u2026'
-            : `${cards.length} candidate${cards.length !== 1 ? 's' : ''} fighting for America First values in Congress.`}
+            : empty
+              ? 'No endorsed candidates yet. Check back soon.'
+              : `${cards.length} candidate${cards.length !== 1 ? 's' : ''} fighting for America First values in Congress.`}
         </p>
       </div>
 
@@ -79,7 +81,7 @@ export default function CandidateCarousel({ cards, activeCard, onCardClick }) {
           <div className="mp-track">
             {Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)}
           </div>
-        ) : (
+        ) : empty ? null : (
           <div
             ref={trackRef}
             className={`mp-track${revolving ? ' revolving' : ''}`}

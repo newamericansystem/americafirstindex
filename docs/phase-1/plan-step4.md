@@ -181,10 +181,11 @@ Tests: route tests with a seeded database and a mocked `CongressClient` (inject 
 
 - [ ] `grep -R "api.congress.gov\|api_key" apps/web/dist-prod` returns nothing.
 - [ ] Clicking any district in dev and prod shows the member card and recent legislation exactly as before.
-- [ ] Endorsed districts (LA-5, TX-23, TX-32) still show the incumbent alongside the endorsed candidate.
-      Exception: TX-23 has been vacant since Tony Gonzales resigned on 2026-04-14. It is not in the
-      current-member list, so its card shows "This seat is currently vacant." (PR #9). Step 5 derives
-      incumbents from `members` at read time, so no content edit is needed when the seat is filled on 2027-01-03.
+- [ ] A vacant seat shows a vacancy message instead of an error. TX-23 has been vacant since Tony Gonzales
+      resigned on 2026-04-14, so `GET /v1/members/by-district/TX-23` returns 404 `vacant` until the seat is
+      filled on 2027-01-03.
+- [x] The hard-coded endorsements were out of date and were wiped (empty `ENDORSED`, photos deleted). The
+      carousel shows "No endorsed candidates yet." Endorsements return through the admin panel in step 6.
 - [ ] Browser devtools Network tab shows only calls to `api.<DOMAIN>` (no Congress.gov calls).
 - [ ] Function runs appear in Application Insights with success logs; a forced failure (bad key in dev) logs an error and does not retire members.
 
