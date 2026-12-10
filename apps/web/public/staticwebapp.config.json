@@ -13,7 +13,7 @@
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-frame-options": "DENY",
     "permissions-policy": "geolocation=(), camera=(), microphone=()",
-    "content-security-policy-report-only": "default-src 'self'; img-src 'self' data: https://*.blob.core.windows.net https://www.congress.gov; connect-src 'self' https://api.americafirstindex.us https://*.azurewebsites.net https://api.congress.gov https://login.microsoftonline.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+    "content-security-policy-report-only": "default-src 'self'; img-src 'self' data: https://*.blob.core.windows.net https://www.congress.gov; connect-src 'self' https://api.americafirstindex.us https://*.azurewebsites.net https://login.microsoftonline.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
   },
   "mimeTypes": { ".json": "application/json", ".geojson": "application/json" }
 }

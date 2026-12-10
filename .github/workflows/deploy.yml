@@ -46,7 +46,7 @@ jobs:
           npm run build -w @afi/api
           npm run build -w @afi/jobs
 
-      # The Congress.gov key is deliberately not passed; member cards fail in deployed envs until step 4.
+      # Never pass a Congress.gov key to web builds; only the API and jobs call Congress.gov.
       - name: Build web (dev)
         run: npm run build -w @afi/web -- --outDir dist-dev
         env:

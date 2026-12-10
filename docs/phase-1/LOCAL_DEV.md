@@ -12,10 +12,23 @@
 ```sh
 npm ci
 cp apps/api/.env.example apps/api/.env
-# Fill SESSION_SECRET in apps/api/.env with: openssl rand -hex 32
-cp apps/web/.env.example apps/web/.env          # add VITE_CONGRESS_API_KEY for member cards (until step 4)
-cp apps/jobs/local.settings.json.example apps/jobs/local.settings.json   # only if running jobs
+# Fill SESSION_SECRET in apps/api/.env with: openssl rand -hex 32, and CONGRESS_API_KEY with your key
+cp apps/jobs/local.settings.json.example apps/jobs/local.settings.json   # set CONGRESS_API_KEY here too
 ```
+
+The web app needs no `.env` locally. Congress.gov is called only by the API and the jobs; the key never goes
+into a front-end build. Get a personal key at https://api.data.gov/signup/ (the shared organizational key
+lives only in Key Vault).
+
+Load member data once (and again whenever you reset the database):
+
+```sh
+npm run job -w @afi/jobs -- syncMembers       # ~3 list calls + up to 150 member details
+npm run job -w @afi/jobs -- syncMemberBills   # optional; the API also fetches legislation on demand
+```
+
+The CLI reads `apps/jobs/local.settings.json`. Set `MEMBER_DETAIL_BATCH=600` in it to fill every member's
+contact details in one run.
 
 ## Run
 
@@ -67,5 +80,5 @@ Deploys run the same migrations automatically, under a Postgres advisory lock, b
 npm test
 ```
 
-API tests start a throwaway PostGIS container. To use an existing database instead, set
+API and `@afi/congress` tests start a throwaway PostGIS container. To use an existing database instead, set
 `TEST_DATABASE_URL` (CI does this with a service container). Tests apply migrations to it.

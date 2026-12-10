@@ -383,20 +383,20 @@ Dev uses default hostnames (`*.azurestaticapps.net`, `*.azurewebsites.net`). Pro
 
 ## Verification
 
-- [ ] `npm run dev` starts Postgres, Azurite, Mailpit, API, and web; `http://localhost:5173` shows the map;
+- [x] `npm run dev` starts Postgres, Azurite, Mailpit, API, and web; `http://localhost:5173` shows the map;
       `http://localhost:5173/v1/health` returns `ok` through the proxy.
-- [ ] `npm test` passes locally and in CI (including a test that hits `/v1/health` against a real PostGIS container).
-- [ ] A merge to `main` deploys to dev automatically and to prod after approval.
-- [ ] A PR creates a SWA preview URL that renders the map.
-- [ ] `https://api.<DOMAIN>/v1/health` and `/v1/config` respond in prod.
-- [ ] `https://<DOMAIN>` serves the map from SWA with valid TLS (member cards may fail until step 4).
-- [ ] Application Insights shows requests for the API in both environments.
+- [x] `npm test` passes locally and in CI (including a test that hits `/v1/health` against a real PostGIS container).
+- [x] A merge to `main` deploys to dev automatically and to prod after approval.
+- [x] A PR creates a SWA preview URL that renders the map.
+- [x] `https://api.<DOMAIN>/v1/health` and `/v1/config` respond in prod.
+- [x] `https://<DOMAIN>` serves the map from SWA with valid TLS (member cards may fail until step 4).
+- [x] Application Insights shows requests for the API in both environments.
 
 ## Acceptance criteria
 
-- [ ] API, jobs, and shared DB packages exist, build, and deploy to both environments.
-- [ ] Database migrations run automatically in the deploy pipeline under an advisory lock.
-- [ ] Front end is hosted on Static Web Apps in prod at `<DOMAIN>`; API at `api.<DOMAIN>`.
+- [x] API, jobs, and shared DB packages exist, build, and deploy to both environments.
+- [x] Database migrations run automatically in the deploy pipeline under an advisory lock.
+- [x] Front end is hosted on Static Web Apps in prod at `<DOMAIN>`; API at `api.<DOMAIN>`.
 
 ## Rollback
 

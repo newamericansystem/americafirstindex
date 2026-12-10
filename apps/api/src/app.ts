@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { CongressClient, type CongressSource } from '@afi/congress';
 import type { Config } from './config.ts';
 import { createDbClient, type Db } from './db/client.ts';
 import corsPlugin from './plugins/cors.ts';
@@ -7,20 +8,35 @@ import cookiesPlugin from './plugins/cookies.ts';
 import errorsPlugin from './plugins/errors.ts';
 import healthRoutes from './routes/health.ts';
 import configRoutes from './routes/config.ts';
+import memberRoutes from './routes/members.ts';
 
 declare module 'fastify' {
   interface FastifyInstance {
     config: Config;
     db: Db;
+    /** Null when no Congress.gov key is configured (local dev); routes then serve stored data only. */
+    congress: CongressSource | null;
   }
 }
 
 export type BuildAppOptions = {
   config: Config;
   logger?: boolean;
+  congressClient?: CongressSource | null;
 };
 
-export async function buildApp({ config, logger = true }: BuildAppOptions): Promise<FastifyInstance> {
+function defaultCongressClient(app: FastifyInstance, config: Config): CongressSource | null {
+  const apiKey = config.CONGRESS_API_KEY;
+  if (!apiKey) return null;
+  // App Service passes an unresolvable Key Vault reference through as its literal text.
+  if (apiKey.startsWith('@Microsoft.KeyVault')) {
+    app.log.error('CONGRESS_API_KEY Key Vault reference did not resolve; serving stored Congress data only');
+    return null;
+  }
+  return new CongressClient({ apiKey });
+}
+
+export async function buildApp({ config, logger = true, congressClient }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: true,
     logger: logger && {
@@ -35,6 +51,7 @@ export async function buildApp({ config, logger = true }: BuildAppOptions): Prom
   const { pool, db } = createDbClient(config.DATABASE_URL);
   app.decorate('config', config);
   app.decorate('db', db);
+  app.decorate('congress', congressClient !== undefined ? congressClient : defaultCongressClient(app, config));
   app.addHook('onClose', async () => {
     await pool.end();
   });
@@ -46,6 +63,7 @@ export async function buildApp({ config, logger = true }: BuildAppOptions): Prom
 
   await app.register(healthRoutes);
   await app.register(configRoutes);
+  await app.register(memberRoutes);
 
   return app;
 }
