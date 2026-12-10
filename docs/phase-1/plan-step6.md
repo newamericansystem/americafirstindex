@@ -87,8 +87,8 @@ Tests: generate a local RSA key pair, sign test tokens, and inject a local JWKS 
 |---|---|---|
 | `GET /v1/admin/me` | any role | `{ id, email, name, roles }` |
 | `GET /v1/admin/endorsements?status=&cycle=` | Editor | All statuses, paginated (`limit`, `cursor`) |
-| `GET /v1/admin/endorsements/:id` | Editor | Full record incl. drafts |
-| `POST /v1/admin/endorsements` | Editor | Create draft. Validate with shared zod schema; if `officeLevel = us_house`, require a valid `distKey` and auto-fill `incumbentBioguideId` from the current member if not provided |
+| `GET /v1/admin/endorsements/:id` | Editor | Full record incl. drafts, plus a read-only `incumbent` summary (`{ bioguideId, name, party, imageUrl }` or `null` when vacant) derived from current members as in step 5 |
+| `POST /v1/admin/endorsements` | Editor | Create draft. Validate with shared zod schema; if `officeLevel = us_house`, require a valid `distKey` (`parseDistKey` plus a district that exists on the map). Incumbents are never stored (step 0, "Where data lives") |
 | `PATCH /v1/admin/endorsements/:id` | Editor | Partial update with `updatedAt` check |
 | `POST /v1/admin/endorsements/:id/photo` | Editor | `multipart/form-data` field `file`; uses media service; sets `photoPath` |
 | `POST /v1/admin/endorsements/:id/publish` | Editor | Validates required fields (name, state, cycle, photo recommended → warning only); enforces the one-published-per-seat rule with a clear 409 message |
@@ -142,7 +142,8 @@ Requirements:
 - After login, call `/v1/admin/me`. If the user has no roles, show "You don't have access" with the signed-in email and a sign-out button.
 - Hide nav items the user's roles can't use (the API still enforces).
 - **Endorsement editor**: all fields from Part C, district picker (state select + district number, validated against
-  the map's districts), incumbent auto-filled and shown with name/photo, photo upload with preview, live preview
+  the map's districts, using the same `loadGeo()` the public map uses), the current incumbent shown read-only with
+  name/photo ("Vacant seat" when there is none), photo upload with preview, live preview
   rendered with the existing `EndorsedView`/`CandidateView` card styling, Save draft / Publish / Unpublish / Archive.
 - **Ratings import**: file picker, label, methodology note → show errors table (line, message) or the diff
   (added/removed districts, changed finals sorted by magnitude, districts without a current member) → Publish.

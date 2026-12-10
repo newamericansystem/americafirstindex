@@ -126,7 +126,8 @@ Rules:
   `chamber` parameter now (Senate CSV uses `State` + `Member` columns instead of `District`; key rows by `bioguideId`
   resolved from member name + state, and report unmatched rows in the preview).
 - Endorsements for state offices match on `officeLevel` + `state` + `district` (the admin enters the district code;
-  normalize the same way as `boundaryKey`).
+  normalize the same way as `boundaryKey`). As with House seats (step 5), the incumbent is derived at read time
+  (current `state_legislators` row for that `boundaryKey`) and never stored on the endorsement.
 - Build the response with as few queries as possible (one per section); target p95 < 300 ms.
 
 ## Part D — Web page
