@@ -200,6 +200,8 @@ Show a confirmation dialog with the recipient count before final submit.
   `feature_flags`, `home.hero` (`{ eyebrow, titleBefore, titleHighlight, intro }`), `page.terms`, `page.privacy`, `policies.versions`,
   `email.footer`, `email.requireApproval` (default `true` in prod), `email.testRecipients`, `reminders.schedule`,
   `reminders.sendHourLocal`, `states.voterInfoUrls`, `site.contactEmail`, `site.socialLinks`.
+  Register `map.cd` (step 7) as read-only, `role: 'system'`: the Settings page shows its vintage, feature count, and
+  `publishedAt`, but only `publish-map` writes it (step 0, "Where data lives").
 - Routes (Admin): `GET /v1/admin/settings`, `PUT /v1/admin/settings/:key` (validated against the registry schema; audited with full before/after).
 - Admin UI "Settings": one card per setting with an editor generated from the schema type (toggle group for flags, text fields,
   Markdown editor for pages, JSON editor with validation for complex values such as `states.voterInfoUrls`).

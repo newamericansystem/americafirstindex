@@ -2,11 +2,14 @@
 
 ## Goal
 
-Move the hard-coded endorsements (`apps/web/src/data/endorsements.js` + `src/assets/endorsements/*`)
-and the ratings CSV (`apps/web/public/ratings/house.csv`) into the database and Blob Storage,
-served by the API. After this step, the web app contains no editorial content data. Admin
-editing comes in step 6; this step builds the data model, import logic, public endpoints, and
-a one-time migration of existing content.
+Serve endorsements from the database (photos in Blob Storage) and move the ratings CSV
+(`apps/web/public/ratings/house.csv`) into the database, all through the API. After this step, the web
+app contains no editorial content data. Admin editing comes in step 6; this step builds the data model,
+import logic, public endpoints, and a one-time migration of the ratings.
+
+The old hard-coded endorsements were out of date and were wiped during step 4 (`ENDORSED` is now `{}`
+and the photos are deleted), so there is **no endorsement content to migrate**. The table starts
+empty and staff create endorsements in the step 6 admin panel.
 
 ## Prerequisites
 
@@ -37,7 +40,6 @@ export const endorsements = pgTable('endorsements', {
   roleLabel: text('role_label'),                    // "Candidate for U.S. House"
   bio: text('bio'),
   raceStatus: raceStatus('race_status').notNull().default('active'),
-  incumbentBioguideId: text('incumbent_bioguide_id').references(() => members.bioguideId),
   photoPath: text('photo_path'),                    // blob path inside the media container
   photoAlt: text('photo_alt'),
   websiteUrl: text('website_url'),
@@ -54,7 +56,11 @@ export const endorsements = pgTable('endorsements', {
 Partial unique index: one published endorsement per House seat per cycle:
 `CREATE UNIQUE INDEX endorsements_published_house_uq ON endorsements(dist_key, election_cycle) WHERE status = 'published' AND office_level = 'us_house';`
 
-Legacy status mapping: `'active' → active`, `'won' → won_primary` (the UI labels `won` as "Won Primary").
+**No stored incumbent.** Endorsements do not reference the sitting member. For `us_house` the incumbent is
+always the current House member for `dist_key` (`members.is_current AND chamber = 'house'`), joined at read time;
+a vacant seat has none. A stored `bioguide_id` would go stale on every resignation or new term (TX-23 became
+vacant on 2026-04-14 and gets a new member on 2027-01-03), and a foreign key to `members` would reject former
+members, who are not synced. State offices get incumbents from step 9's `state_legislators` table the same way.
 
 ### Ratings
 
@@ -142,7 +148,7 @@ API service `apps/api/src/services/ratings.ts`:
 
 | Route | Response |
 |---|---|
-| `GET /v1/endorsements?cycle=2026` | Published endorsements (default: all published, newest cycle first, then `sortOrder`). Each item: `{ id, officeLevel, state, district, distKey, electionCycle, name, party, role, bio, status, bioguideId, imageUrl, photoAlt, websiteUrl, donateUrl, volunteerUrl }` where `status` maps back to the UI's values (`active` → `"active"`, `won_primary`/`won_general` → `"won"`) **and** a new field `raceStatus` carries the full enum. |
+| `GET /v1/endorsements?cycle=2026` | Published endorsements (default: all published, newest cycle first, then `sortOrder`). Each item: `{ id, officeLevel, state, district, distKey, electionCycle, name, party, role, bio, status, bioguideId, imageUrl, photoAlt, websiteUrl, donateUrl, volunteerUrl }` where `status` maps back to the UI's values (`active` → `"active"`, `won_primary`/`won_general` → `"won"`) **and** a new field `raceStatus` carries the full enum. `bioguideId` is the **current** House member for `distKey` (one `LEFT JOIN members`), `null` when the seat is vacant or the office is not `us_house`. |
 | `GET /v1/ratings/house` | `{ period: { id, label, publishedAt }, ratings: { "TX-23": { role, final, immigration, economy, social, foreign, aggregate, adjustment, bioguideId } } }` for the current period. `ETag` = period id; `Cache-Control: public, max-age=300`. |
 | `GET /v1/ratings/house/:distKey/history` | All published periods for that district, oldest first: `[{ periodId, label, publishedAt, final, ... }]`. |
 | `GET /v1/ratings/members/:bioguideId/history` | Same, keyed by member (survives redistricting). |
@@ -151,21 +157,20 @@ API service `apps/api/src/services/ratings.ts`:
 
 Create `apps/api/scripts/seed-legacy-content.ts` (run with `tsx`), idempotent:
 
-1. **Endorsements**: `endorsements.js` uses Vite's `import.meta.glob` and cannot be imported in Node. Create
-   `data/seed/endorsements.json` by transcribing the three entries exactly (LA-5 Blake Miguez, TX-23 Brandon
-   Herrera, TX-32 Jace Yarbrough) including `bio`, `status`, `bioguideId`, and add `electionCycle: 2026`,
-   `photoFile` (e.g. `"LA-5.jpg"`). Copy `apps/web/src/assets/endorsements/*` to `data/seed/endorsements/`.
-   The script uploads each photo via the media service and inserts `published` rows if no row exists for
-   `(dist_key, election_cycle)`.
+1. **Endorsements**: nothing to seed (wiped in step 4). Do not create `data/seed/endorsements*`.
 2. **Ratings**: copy `apps/web/public/ratings/house.csv` to `data/seed/ratings/house-initial.csv`. If no House
    period exists, import it with label `"Initial ratings"` and publish it.
 3. Print a summary. Running it twice must change nothing.
 
 Run it in each environment:
 - Local: `npm run seed:legacy -w @afi/api`.
-- Dev/prod: from a developer machine or a `workflow_dispatch` job `seed.yml` that logs in with OIDC, adds a
-  temporary Postgres firewall rule, fetches `DATABASE_URL` from Key Vault, sets `STORAGE_ACCOUNT_NAME`, and runs
-  the script (the GitHub identity has Storage Blob Data Contributor from step 2). Remove the firewall rule in `always()`.
+- Dev/prod: a `workflow_dispatch` workflow `.github/workflows/ops.yml` with inputs `environment` (`dev`|`prod`, using
+  the GitHub environment so prod keeps its approval gate) and `task` (a `choice`; this step adds `seed-legacy`).
+  It logs in with OIDC, opens a temporary Postgres firewall rule, reads `database-url` from Key Vault, sets
+  `STORAGE_ACCOUNT_NAME`, runs the task, and removes the firewall rule in `always()`. Copy the resource-name, firewall,
+  and Key Vault steps from `deploy-env.yml`. The GitHub identity already has every permission this needs (step 2:
+  Key Vault secrets, Postgres firewall via resource-group Contributor, Storage Blob Data Contributor), so developers
+  need no personal Azure roles. Step 7 adds boundary tasks to the same workflow.
 
 ## Part F — Web app changes (same PR; run the seed in each environment right after it deploys)
 
@@ -183,20 +188,26 @@ export async function getEndorsedCards() { return loadEndorsements(); } // same 
 - [ ] `EndorsedMap.jsx` currently reads `ENDORSED[feat.key]` synchronously and builds `CAROUSEL_CARDS` at module
       load. Change it to load endorsements in the existing mount effect (`Promise.all([loadGeo(), loadHouseRatings(), loadEndorsements()])`),
       store them in state plus a `Map` keyed by `distKey` in a ref, and use that map wherever `ENDORSED` or
-      `CAROUSEL_CARDS` was used. Pass the list to `CandidateCarousel`. Keep all visual behavior identical.
+      `CAROUSEL_CARDS` was used. Pass the list to `CandidateCarousel` along with `loading` (true until the
+      request settles). The carousel already shows skeletons while `loading` and "No endorsed candidates yet."
+      for an empty list; an endorsements request failure should fall through to the empty state, not break the map.
 - [ ] `apps/web/src/data/congress.js`: `loadHouseRatings()` fetches `/v1/ratings/house` and returns the same
       `{ [distKey]: { role, final } }` map (plus the extra fields). Remove `parseHouseCsv` and `parseCsvLine` from the web app.
-- [ ] Delete `apps/web/public/ratings/house.csv` and `apps/web/src/assets/endorsements/` (the seed copies live in `data/seed/`).
-- [ ] Update `CandidateView`/`EndorsedView` only if field names changed (they should not).
+- [ ] Delete `apps/web/public/ratings/house.csv` (the seed copy lives in `data/seed/`). `apps/web/src/assets/endorsements/` is already gone.
+- [ ] Update `CandidateView`/`EndorsedView` only if field names changed (they should not). `EndorsedView` already shows
+      "This seat is currently vacant." when an endorsement's `bioguideId` is `null`; keep that behavior.
 
 ## Verification
 
 - [ ] `npm test` passes (CSV parser, import service, routes with seeded DB, media service against Azurite).
-- [ ] Dev and prod: `GET /v1/endorsements` returns the three candidates with working `imageUrl`s served from Blob Storage.
+- [ ] Dev and prod: `GET /v1/endorsements` returns `[]`, and the carousel shows "No endorsed candidates yet."
+- [ ] Route test: a seeded published endorsement with a photo returns a working `imageUrl` (media service against Azurite).
+- [ ] Route test: an endorsement whose seat has no current member returns `bioguideId: null`; after inserting a current
+      member for that `distKey`, the same endorsement returns that member's ID with no content change.
 - [ ] `GET /v1/ratings/house` returns the same number of districts as the CSV; spot-check `TX-26` final `1.0000`, `AZ-5` `0.8675`.
-- [ ] The map colors, carousel, endorsed dual view, and member cards match the pre-change local build (compare screenshots of
-      the full map, LA-5, TX-23, and an unrated district). Until the seed runs in an environment, its map shows no ratings
-      or endorsements — acceptable.
+- [ ] The map colors and member cards match the pre-change local build (compare screenshots of the full map, LA-5,
+      TX-23, and an unrated district). Until the seed runs in an environment, its map shows no ratings — acceptable.
+      The endorsed dual view is verified in step 6, once an endorsement can be created.
 - [ ] `apps/web/dist-prod` contains no `ratings/` folder and no endorsement images.
 
 ## Acceptance criteria
@@ -207,4 +218,4 @@ export async function getEndorsedCards() { return loadEndorsements(); } // same 
 
 ## Rollback
 
-Fix forward. The seed data remains in `data/seed/` for re-import.
+Fix forward. The ratings seed remains in `data/seed/` for re-import.

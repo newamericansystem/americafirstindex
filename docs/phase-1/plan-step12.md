@@ -101,6 +101,7 @@ Enable flags in Settings → `feature_flags`, one at a time, watching dashboards
 - [ ] Confirm the legacy resources from step 1 are gone (`az webapp list --query "[?name=='americafirstindex']"` is empty, no
       `AZUREAPPSERVICE_*` or `VITE_CONGRESS_API_KEY` GitHub secrets) and the old Congress.gov key has been deactivated (step 4).
 - [ ] Remove unused entries from `.env.example` files.
+- [ ] Confirm `apps/web/dist-prod` contains no `geo.json`, `ratings/`, or endorsement images (all served from the API or Blob Storage).
 - [ ] Replace the root `README.md` (currently the GitHub profile template) with a project README: what the app is, architecture
       diagram (Mermaid), repo layout, local development, deployment, and links to runbooks.
 
@@ -112,7 +113,7 @@ Write one file per topic, each with: when to use it, prerequisites, exact steps/
 |---|---|
 | `deploy-and-rollback.md` | How deploys flow (PR → dev → approval → prod), rolling back the API, web, and jobs by re-running an earlier `deploy.yml` run, jobs, and migrations (forward-fix policy; never edit applied migrations) |
 | `secrets-rotation.md` | Rotating Congress.gov, Azure Maps, ACS keys, Postgres passwords, session and unsubscribe secrets (using the `_PREVIOUS` variables) |
-| `boundaries.md` | Written in step 7 — updating districts after redistricting and re-resolving users |
+| `boundaries.md` | Written in step 7 — updating districts after redistricting, republishing the map file (`ops.yml`), and re-resolving users |
 | `email-operations.md` | Pausing all sending (disable `sendEmail`, `dispatchCampaigns`, `scheduleReminders`), handling a bounce spike, draining/replaying the poison queue, deliverability checks (Postmaster Tools, DMARC reports) |
 | `database.md` | Connecting safely (temporary firewall rule), point-in-time restore (from the drill), scaling the SKU, running ad-hoc read queries |
 | `admin-access.md` | Granting/revoking Admin/Editor/Mailer roles in Entra, removing a departed staff member |
@@ -126,7 +127,10 @@ Write one file per topic, each with: when to use it, prerequisites, exact steps/
 Create `docs/phase-2/BACKLOG.md` listing items deferred from Phase 1:
 private endpoints/VNet integration for Postgres, Key Vault, and storage; Entra authentication for Postgres; shared rate-limit store;
 zero-downtime API deploys (move prod to a `P0v3` plan with a staging slot and slot swaps);
-per-user feature flags / staff preview mode; Senate ratings content; map inset for Alaska and Hawaii; volunteer opportunities,
+per-user feature flags / staff preview mode; Senate ratings content; map inset for Alaska and Hawaii;
+precinct (VTD) map layer from `dra2020/vtd_data` (pin the `v07` release, which still has polygons, and a commit SHA; CC BY-SA 4.0
+attribution and its no-sell clause) loaded into PostGIS and published as PMTiles in Blob Storage, rendered with MapLibre GL —
+the same publish-from-PostGIS flow as step 7, with the national district layer moved into the same tiles; volunteer opportunities,
 events, and chapter pages (Phase 2 roadmap); bill action alerts; shareable rep cards; SMS (with TCPA review); server-side rendering
 for public pages if SEO requires it.
 

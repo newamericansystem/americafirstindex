@@ -45,7 +45,7 @@ schema decisions that block them (see "Forward compatibility" below).
 | 4 | `plan-step4.md` | Move Congress.gov data server-side, rotate the leaked key |
 | 5 | `plan-step5.md` | Migrate endorsements and ratings into Postgres and Blob Storage |
 | 6 | `plan-step6.md` | Admin authentication, admin shell, endorsements and ratings admin, audit log |
-| 7 | `plan-step7.md` | District boundaries in PostGIS and zip/address district lookup |
+| 7 | `plan-step7.md` | District boundaries in PostGIS, map geometry published from PostGIS, zip/address district lookup |
 | 8 | `plan-step8.md` | Volunteer accounts: email + zip sign-up, magic links, consent, preferences |
 | 9 | `plan-step9.md` | "My District" page, senators, state legislators, local officials |
 | 10 | `plan-step10.md` | Email pipeline, election calendar, scheduled reminders |
@@ -89,6 +89,7 @@ If a human asks to change one of these, update this section first, then the affe
 | Background jobs | Azure Functions (Node v4 programming model, TypeScript) on Flex Consumption: timer + queue + Event Grid triggers |
 | Database | Azure Database for PostgreSQL Flexible Server, version 16, extensions `postgis`, `citext`, `pgcrypto` |
 | Files | Azure Blob Storage, container `media` (public read via API-issued URLs or public blob access — see step 2) |
+| Data placement | See "Where data lives" below |
 | Queue | Azure Storage Queues on the jobs storage account |
 | Email | Azure Communication Services (ACS) Email; local dev uses Mailpit via an email transport abstraction |
 | Geocoding | Azure Maps Geocoding API (`2023-06-01`), Census Geocoder as fallback |
@@ -106,6 +107,24 @@ Why the API is called directly instead of as a SWA linked backend: linked backen
 App Service Easy Auth in front of the API, which conflicts with our own bearer-token
 admin auth and cookie sessions. A dedicated `api.` subdomain is portable and standard.
 `<DOMAIN>` and `api.<DOMAIN>` are the same site, so `SameSite=Lax` cookies work.
+
+## Where data lives
+
+| Kind of data | Examples | Source of truth | How browsers get it | Who changes it |
+|---|---|---|---|---|
+| Editorial content | Endorsements, ratings, articles, notifications, elections, local officials, site text | Postgres content tables (`draft`/`published`/`archived`) | Public API routes | Staff, in the admin panel (steps 6, 9–11) |
+| Synced public data | Members of Congress, sponsored bills, state legislators | Postgres, filled by scheduled jobs | Public API routes | Jobs; never edited by hand |
+| Reference geometry | Congressional, state legislative, and county boundaries | PostGIS `boundaries` table, loaded from versioned files in `data/boundaries/` | One simplified, content-addressed GeoJSON file per map layer, published from PostGIS to the `media` container and announced in public setting `map.cd` (step 7) | Developers, through a PR plus the boundaries runbook. Not editable in the admin panel |
+
+Rules that follow from this:
+- The web bundle contains code, styles, and site chrome only. No content data, ratings, photos, or map geometry
+  ship inside it once step 7 is done.
+- Never store a reference to "the current incumbent" in content tables. Derive it at read time from the current
+  member for the district (`members.is_current`), so resignations, vacancies, and new terms need no content edits.
+- Geometry is never served per request from Postgres for the national map. Publish a static file and let browsers
+  cache it; per-feature API routes (step 7 `/v1/boundaries/:type/:key`) are for small, single-district shapes.
+- Larger future layers (precincts/VTDs, about 700 MB raw nationally) use the same publish-from-PostGIS flow but as
+  vector tiles (PMTiles in Blob Storage, rendered with MapLibre GL). That is Phase 2 work; see the step 12 backlog.
 
 ## Placeholders that require human input
 

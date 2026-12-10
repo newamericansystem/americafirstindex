@@ -1,29 +1,40 @@
-# Phase 1 — Step 7: District Boundaries in PostGIS and Zip/Address Lookup
+# Phase 1 — Step 7: District Boundaries in PostGIS, Map Geometry from PostGIS, and Zip/Address Lookup
 
 ## Goal
 
-Given a zip code (and optionally a street address), resolve a user's U.S. House district,
-state senate district, state house district, and county. Boundaries live in PostGIS so the
-lookup is fast, private, and consistent with the map.
+1. Given a zip code (and optionally a street address), resolve a user's U.S. House district,
+   state senate district, state house district, and county. Boundaries live in PostGIS so the
+   lookup is fast, private, and consistent with the map.
+2. Make PostGIS the single source of truth for map geometry too. The national district map is
+   published from PostGIS as a static, cacheable file in Blob Storage; the web app no longer builds
+   or bundles `geo.json` (step 0, "Where data lives").
 
 ## Prerequisites
 
 - Step 6 complete.
 - `AZURE_MAPS_KEY` present in Key Vault (created in step 2) and in local `apps/api/.env` for development.
+- `.github/workflows/ops.yml` from step 5 (this step adds tasks to it).
+
+No new Azure resources, roles, or human inputs are needed: the map file goes into the existing public `media`
+container, whose CORS rule already allows `https://<DOMAIN>` and `https://*.azurestaticapps.net`
+(`www.<DOMAIN>` redirects to the apex), and the GitHub identity already has Storage Blob Data Contributor.
 
 ## Key design rules
 
-1. **The map and the lookup must agree.** Congressional districts are loaded from the same GeoJSON files the
-   map uses, so a user's district never disagrees with the highlighted district on the map.
+1. **The map and the lookup must agree, by construction.** Both read the same `boundaries` rows: the lookup
+   queries them directly, and the map file is generated from them. There is no second copy of the geometry
+   that could drift.
 2. **Mid-decade redistricting is real.** Several states changed congressional maps between 2024 and 2026.
-   The congressional GeoJSON in the repo is the source of truth; updating boundaries is a data operation
-   with a runbook (Part G), not an admin-panel feature.
+   The versioned files in `data/boundaries/` are the reviewed input; updating boundaries is a data operation
+   with a runbook (Part H), not an admin-panel feature. Geometry edits need a code-review-style diff and a
+   visual check, which a form cannot give.
 3. **Privacy:** never store or log street addresses. Store only zip, resolved boundary keys, and lookup precision.
 
-## Part A — Boundary data in the repo
+## Part A — Boundary source files in the repo
 
-- [ ] Move `apps/web/geojson/` to `data/boundaries/cd/` (`git mv`) and update `apps/web/scripts/simplify-geo.js`
-      `GEO_DIR` to `../../../data/boundaries/cd` (relative to the script).
+- [ ] Move `apps/web/geojson/` to `data/boundaries/cd/` (`git mv`). These ~20 MB of source files stay in git so
+      boundary changes are reviewed in PRs. Larger sources (TIGER, precincts) are downloaded, never committed.
+      This breaks the web `prebuild` script until Part E removes it; do Parts A–E in one PR.
 - [ ] Add Alaska and Hawaii congressional districts (currently missing):
   - Download the latest Census TIGER/Line congressional district file
     (`https://www2.census.gov/geo/tiger/TIGER{YEAR}/CD/` — list the directory to find the newest year and file name,
@@ -31,10 +42,10 @@ lookup is fast, private, and consistent with the map.
   - Write `tools/boundaries/extract-cd.mjs` that reads the shapefile with the `shapefile` npm package, filters
     `STATEFP` `02` and `15`, and writes `data/boundaries/cd/alaska.geojson` and `hawaii.geojson` with
     `properties.NAME` = district number without leading zeros, at-large `00` → `"1"`.
-  - **Do not add AK/HI to the map yet**: the map's projection fits lon/lat bounds, so including them would shrink the
-    contiguous U.S. Add an explicit `MAP_EXCLUDE = new Set(['alaska', 'hawaii'])` in `simplify-geo.js` and skip those
-    files there. Add `alaska: 'AK', hawaii: 'HI'` to `STATE_ABBR` anyway (shared with the loader).
-- [ ] `public/geo.json` output must be byte-identical to before this step (verify with a checksum).
+- [ ] Move `STATE_ABBR` (file stem → USPS, now including `alaska: 'AK', hawaii: 'HI'`) from
+      `apps/web/scripts/simplify-geo.js` into `tools/boundaries/lib/state-files.mjs`, and the simplification code
+      (`simplifyGeometry`, `round4`, `TOLERANCE = 0.002`, `simplify-js`) into `tools/boundaries/lib/simplify.mjs`,
+      unchanged, so the published map looks exactly like today's. The web app's copy is deleted in Part E.
 
 ## Part B — Schema (`packages/db`)
 
@@ -46,7 +57,7 @@ export const boundaries = pgTable('boundaries', {
   type: boundaryType('type').notNull(),
   state: char('state', { length: 2 }).notNull(),
   key: text('key').notNull(),          // cd: "TX-23"; sldu: "TX-U-14"; sldl: "TX-L-121"; county: "48453" (GEOID)
-  code: text('code').notNull(),        // raw district/county code from the source
+  code: text('code').notNull(),        // raw district/county code from the source ("23" for TX-23)
   name: text('name').notNull(),        // "Texas's 23rd Congressional District", "State Senate District 14", "Travis County"
   vintage: text('vintage').notNull(),  // "repo-geojson@<git sha>" or "tiger2025"
   // geometry column added in custom SQL: geom geometry(MultiPolygon, 4326) NOT NULL
@@ -83,11 +94,12 @@ A Node CLI (`npm run boundaries -- <command>`) with `DATABASE_URL` from env. Com
 
 | Command | Source | Notes |
 |---|---|---|
-| `load-cd` | `data/boundaries/cd/*.geojson` | key = `"{STATE}-{NAME}"`; vintage `repo-geojson@<git sha>`; replaces all `cd` rows in one transaction |
+| `load-cd` | `data/boundaries/cd/*.geojson` | key = `"{STATE}-{NAME}"`, `code` = `NAME`; vintage `repo-geojson@<git sha>`; replaces all `cd` rows in one transaction |
 | `load-sld --year YYYY` | TIGER `SLDU/tl_{YEAR}_{FIPS}_sldu.zip` and `SLDL/tl_{YEAR}_{FIPS}_sldl.zip` for each state FIPS | Use `SLDUST`/`SLDLST` for `code`, `NAMELSAD` for `name`; strip leading zeros from numeric codes; keep alphanumeric codes as-is (e.g. NH, VT, MA). Nebraska has no SLDL (unicameral) — skip missing files gracefully. Codes `ZZZ` (undefined areas) are skipped |
 | `load-counties --year YYYY` | TIGER `COUNTY/tl_{YEAR}_us_county.zip` | key = `GEOID`; `name` = `NAMELSAD` |
 | `build-zips --year YYYY` | TIGER `ZCTA520/tl_{YEAR}_us_zcta520.zip` | See below |
-| `verify` | DB | Self-consistency checks (Part F) |
+| `publish-map --layer cd` | `boundaries` (type `cd`) | Part D |
+| `verify` | DB + published map | Self-consistency checks (Part G) |
 
 Implementation details:
 - Download into `data/raw/` (gitignored — add to `.gitignore`), cache by filename.
@@ -101,11 +113,62 @@ Implementation details:
      pairs, keep shares ≥ 0.005, and insert into `zip_boundaries`. Process state by state to bound memory.
   3. Fill `zip_codes` with `ST_PointOnSurface(z.geom)` and the state with the largest share.
   4. Drop `tmp_zcta`.
-  This takes a while for the full country; run it locally against the local DB first, then against dev/prod
-  from a machine with a temporary firewall rule (it's a one-time operation per boundary update).
+  This takes a while for the full country (one-time per boundary update).
 - USPS zip codes and Census ZCTAs differ (PO-box-only zips have no ZCTA). Unknown zips fall back to "please enter your address".
+- Where to run it: locally against the Docker database; in dev/prod through `ops.yml` (step 5). Add `task` choices
+  `boundaries-load-cd`, `boundaries-publish-map`, `boundaries-load-all` (`load-cd`, `load-sld`, `load-counties`,
+  `build-zips`, `publish-map`, `verify` in order; inputs `year`), and `boundaries-verify`. Set `timeout-minutes: 120`
+  on the job for `build-zips`. No developer needs personal Postgres or Storage access.
 
-## Part D — Lookup service (`apps/api/src/services/lookup.ts`)
+## Part D — Publish the map layer from PostGIS
+
+`publish-map --layer cd`:
+
+1. `SELECT state, code, ST_AsGeoJSON(geom) FROM boundaries WHERE type = 'cd' AND state NOT IN ('AK', 'HI') ORDER BY state, code`.
+   **AK/HI stay off the map for now**: the map's projection fits lon/lat bounds, so including them would shrink the
+   contiguous U.S. (an inset is in the step 12 backlog). They remain in `boundaries` for the lookup.
+2. Simplify each geometry with `tools/boundaries/lib/simplify.mjs` and emit features shaped exactly as today:
+   `{ type: 'Feature', properties: { NAME: code, state }, geometry }`, so `EndorsedMap.jsx` needs no rendering changes.
+3. Serialize the `FeatureCollection`, gzip it, and name it by content: `maps/cd/{sha256-first-16-hex}.json`.
+4. Upload to the `media` container (skip if the blob exists) with `Content-Type: application/json`,
+   `Content-Encoding: gzip`, `Cache-Control: public, max-age=31536000, immutable`. Use `DefaultAzureCredential`
+   in Azure and `AZURE_STORAGE_CONNECTION_STRING` for Azurite; reuse the step 5 media service's blob client setup.
+5. Upsert public site setting `map.cd` =
+   `{ "url": "<MEDIA_BASE_URL>/maps/cd/<hash>.json", "vintage": "<vintage of the rows>", "featureCount": 432, "publishedAt": "..." }`
+   (`is_public = true`). The API's `/v1/config` cache (30 s) picks it up; no deploy is needed.
+6. Locally (Azurite connection string detected), also set a blob-service CORS rule allowing `GET` from
+   `http://localhost:5173` so the dev server can fetch the file.
+7. Print the URL, size (raw and gzipped), feature count, and whether the content changed.
+
+Old map blobs are left in place (they are small and immutable; cached pages may still reference them).
+
+## Part E — Web app: load the map from the published file
+
+- [ ] `apps/web/src/lib/config.js`: export `loadConfig()`.
+- [ ] `apps/web/src/data/loadGeo.js`:
+  ```js
+  import { loadConfig } from '../lib/config';
+  export async function loadGeo() {
+    const url = (await loadConfig()).settings['map.cd']?.url;
+    if (!url) throw new Error('Map geometry has not been published (site setting map.cd)');
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Failed to load map geometry: ${res.status}`);
+    return res.json();
+  }
+  ```
+  The returned shape is unchanged, so `EndorsedMap.jsx` and the step 6 admin district picker keep working.
+- [ ] Delete `apps/web/public/geo.json`, `apps/web/scripts/simplify-geo.js`, the `predev`/`prebuild`/`simplify`
+      scripts, and the `simplify-js` dependency from `apps/web/package.json` (it moves to `tools/boundaries`).
+- [ ] `staticwebapp.config.json`: remove the `/geo.json` route header; add `https://*.blob.core.windows.net` to
+      `connect-src` in the CSP (`img-src` already has it).
+- [ ] `docs/phase-1/LOCAL_DEV.md`: after the member-data step, add
+      `npm run boundaries -- load-cd && npm run boundaries -- publish-map --layer cd` (once per database reset).
+      Until it runs, the local map shows its existing load-error state.
+- [ ] Rollout in each environment right after the deploy (same pattern as the step 5 seed): run `ops.yml` with
+      `boundaries-load-cd`, then `boundaries-publish-map`. Until then that environment's map does not render, which
+      step 0 allows. Run `boundaries-load-all` afterwards for the lookup tables.
+
+## Part F — Lookup service (`apps/api/src/services/lookup.ts`)
 
 ```ts
 type Precision = 'address' | 'zip';
@@ -136,7 +199,7 @@ interface LookupResult {
 - `lookup({ zip, address? })`: address present → geocode → `lookupByPoint` (precision `address`); add `zip_mismatch` warning if
   the geocoded zip differs. Otherwise → `lookupByZip`.
 
-## Part E — API routes and web component
+### API routes and web component
 
 Routes:
 
@@ -144,7 +207,7 @@ Routes:
 |---|---|
 | `GET /v1/lookup/zip/:zip` | `lookupByZip`; `Cache-Control: public, max-age=86400`; validate `^\d{5}$` |
 | `POST /v1/lookup` | Body `{ zip, address? }` (address max 200 chars). Rate limit 20/min per IP and 200/day per IP. `Cache-Control: no-store` |
-| `GET /v1/boundaries/:type/:key` | Name, state, and simplified GeoJSON (`ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.001), 5)`) for drawing state-legislative districts later; cache 1 day |
+| `GET /v1/boundaries/:type/:key` | Name, state, and simplified GeoJSON (`ST_AsGeoJSON(ST_SimplifyPreserveTopology(geom, 0.001), 5)`) for drawing a single state-legislative district later; cache 1 day. Not used for the national map (Part D) |
 
 Each `Boundary` in responses: `{ type, key, name, state }`. For `cd`, also include the current House member summary
 (name, party, bioguideId, final rating) by joining `members` and the current ratings period, to save a round trip.
@@ -158,7 +221,7 @@ Web component `apps/web/src/components/DistrictFinder.jsx` (plain JS + CSS):
 - On the map page, render it above the map only when `featureFlags.myDistrict` is true; on resolve, call the existing
   `zoomFnRef.current(distKey)` to zoom to and select the district.
 
-## Part F — Verification
+## Part G — Verification
 
 Tests (Vitest + PostGIS container with a small fixture: 2–3 states of CD GeoJSON and a handful of synthetic ZCTA squares):
 - [ ] For every `cd` row, `ST_PointOnSurface(geom)` looked up via `lookupByPoint` returns that same key.
@@ -166,32 +229,46 @@ Tests (Vitest + PostGIS container with a small fixture: 2–3 states of CD GeoJS
 - [ ] Unknown zip → `needsAddress: true`, no districts.
 - [ ] Geocoder: mocked Azure Maps success, low-confidence fallback to Census, both failing → 502 `geocoding_unavailable`.
 - [ ] Logs captured during tests contain no address strings.
+- [ ] `publish-map` against Azurite: feature properties are exactly `{ NAME, state }`, AK/HI are excluded, re-running with
+      unchanged rows produces the same blob name and does not re-upload, and `map.cd` points at it.
+- [ ] Parity with the old build: compare `publish-map`'s output (decompressed) with `apps/web/public/geo.json` as committed
+      on `main` (`git show origin/main:apps/web/public/geo.json`). The sets of `{state}-{NAME}` keys must be identical (432)
+      and the vertex counts within 1% (PostGIS may reorder or normalize rings, so byte equality is not expected).
 
-Data verification after loading dev and prod (`npm run boundaries -- verify`):
-- [ ] `cd` count = 435 (432 from the map + AK 1 + HI 2); every key in `public/geo.json` exists in `boundaries`.
+Data verification after loading dev and prod (`ops.yml` → `boundaries-verify`, i.e. `npm run boundaries -- verify`):
+- [ ] `cd` count = 435 (432 on the map + AK 1 + HI 2); every feature key in the published `map.cd` file exists in
+      `boundaries`, and every non-AK/HI `cd` row is in the file.
 - [ ] Every current House member's `dist_key` exists as a `cd` boundary (list mismatches — they indicate stale boundaries or data).
 - [ ] `sldu` and `sldl` counts per state are plausible (e.g., Texas 31 senate / 150 house; Nebraska 49 senate / 0 house).
 - [ ] `zip_codes` count ≈ 33,000; ≥ 85% of zips have a CD share ≥ 0.98.
 - [ ] Manual: look up 5 known addresses (ask the human for addresses of offices they know) and confirm the districts.
+- [ ] Manual: the map in dev and prod looks the same as before (screenshots of the full map, LA-5, TX-23), and the browser
+      Network tab shows the geometry coming from `*.blob.core.windows.net` with `content-encoding: gzip`.
 
-## Part G — Runbook: updating boundaries after redistricting
+## Part H — Runbook: updating boundaries after redistricting
 
 Write `docs/runbooks/boundaries.md` containing:
-1. Replace the affected state's file in `data/boundaries/cd/` (same `NAME` property convention), open a PR, and confirm
-   the map renders correctly in the PR preview.
-2. After merge, run `load-cd` and then `build-zips` against dev, run `verify`, then prod.
+1. Replace the affected state's file in `data/boundaries/cd/` (same `NAME` property convention) and open a PR. To preview,
+   run `load-cd` and `publish-map` locally and check the map at `http://localhost:5173`.
+2. After merge, run `ops.yml` against dev: `boundaries-load-cd`, `boundaries-publish-map`, then `build-zips` (via
+   `boundaries-load-all` or a dedicated choice) and `boundaries-verify`. Check the dev map, then repeat for prod.
+   No web deploy is involved; visitors get the new file within the config cache window.
 3. For state legislative changes, run `load-sld --year <new TIGER year>` (or load a state-provided shapefile with a
    `load-sld-file --state XX --chamber upper|lower --file path --code-field F --name-field F` command — add this command now).
 4. Re-run `verify`, then trigger the user re-resolution job (step 8 adds `reresolveUsers`) so stored user districts update.
+5. Rollback: set `map.cd` back to the previous blob URL (old blobs are kept) and re-run `load-cd` from the previous commit.
 
 ## Acceptance criteria
 
 - [ ] Boundaries (CD, SLDU, SLDL, county) and the zip crosswalk are loaded in dev and prod.
 - [ ] `POST /v1/lookup` resolves districts by address with Azure Maps (Census fallback) and by zip with ambiguity handling.
-- [ ] The map's `public/geo.json` is unchanged; AK/HI exist in the database.
+- [ ] The public map renders from the `map.cd` file published from PostGIS, with the same 432 districts as before;
+      the web build contains no geometry; AK/HI exist in the database.
 - [ ] The DistrictFinder works on the map page in dev behind the `myDistrict` flag (flag stays off in prod).
 - [ ] Boundary update runbook exists.
 
 ## Rollback
 
-Lookup is additive and flag-gated. Reloading boundaries is idempotent per type.
+Lookup is additive and flag-gated. Reloading boundaries is idempotent per type. If the published map is wrong,
+point `map.cd` at the previous blob; if the loader itself is broken, revert the PR (this restores `public/geo.json`
+and the build-time script).
