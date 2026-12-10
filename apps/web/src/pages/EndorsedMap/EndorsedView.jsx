@@ -188,6 +188,10 @@ export default function EndorsedView({
                 <div className="cv-divider" />
                 <LegislationList legislation={legislation} loading={loadingLegislation} />
               </div>
+            ) : endorsed && !endorsed.bioguideId ? (
+              <div className="cv-loading">
+                <span>This seat is currently vacant.</span>
+              </div>
             ) : (
               <div className="cv-loading">
                 <span>Could not load incumbent data.</span>

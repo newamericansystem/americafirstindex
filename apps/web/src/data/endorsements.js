@@ -1,5 +1,5 @@
 // District key -> endorsed candidate metadata (state-DISTNUM, matching geojson properties)
-// bioguideId maps to the Congress.gov member record for the incumbent in this district
+// bioguideId maps to the Congress.gov member record for the incumbent in this district (null when vacant)
 // Photos: src/assets/endorsements/{distKey}.{jpg|jpeg|png|webp}
 
 const photoModules = import.meta.glob('../assets/endorsements/*.{jpg,jpeg,png,webp}', {
@@ -30,7 +30,7 @@ export const ENDORSED = {
     role: 'Candidate for U.S. House',
     bio: 'Second Amendment absolutist and self-made manufacturer who beat the establishment’s man twice. Gun rights without exceptions, borders without excuses.',
     status: 'won',
-    bioguideId: 'G000594', // incumbent Tony Gonzales
+    bioguideId: null, // vacant since Tony Gonzales (G000594) resigned on 2026-04-14
   },
   'TX-32': {
     name: 'Jace Yarbrough',
