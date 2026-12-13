@@ -156,10 +156,11 @@ Requirements:
 
 - [x] Unit/integration tests: token verification (valid, expired, wrong audience, missing role), role enforcement per route,
       audit rows written for every mutation, optimistic concurrency 409, publish uniqueness 409, CSV import errors.
-- [ ] In dev: a user with `Editor` creates a draft endorsement for a new district, uploads a photo, publishes it,
+- [x] In dev: a user with `Editor` creates a draft endorsement for a new district, uploads a photo, publishes it,
       and within 5 minutes the district shows as endorsed on the public map and in the carousel — no deploy.
-- [ ] In dev: upload a modified copy of the ratings CSV, review the diff, publish; map colors change accordingly.
-- [ ] A user without a role sees the access-denied screen; calling admin endpoints with their token returns 403.
+- [x] In dev: upload a modified copy of the ratings CSV, review the diff, publish; map colors change accordingly.
+- [ ] A user without a role sees the access-denied screen. Entra refuses them a token (assignment required), so the
+      admin API's 403 for a role-less token is covered by tests only.
 - [x] Public bundle check: `npx vite-bundle-visualizer` (or inspect `dist/assets`) shows MSAL only in the admin chunk.
 
 ## Acceptance criteria
@@ -183,6 +184,9 @@ Requirements:
 - **PR previews** use dev's admin apps but can't sign in: SPA redirect URIs don't allow wildcards.
 - **Identifier URI.** If the tenant's app-management policy rejects `api://afi-admin-api-{env}`, the script falls back
   to `api://{API_CLIENT_ID}` and prints the scope to use for `VITE_ENTRA_ADMIN_API_SCOPE`.
+- **Users without a role.** Because the API's enterprise app requires assignment, Entra rejects their sign-in
+  (`AADSTS50105`/`AADSTS501051`) before the admin can call `/v1/admin/me`. The sign-in screen recognizes that error
+  and shows the access-denied message; the in-app "no role" screen remains for tokens that carry no roles.
 - Roles can be assigned with `./infra/scripts/entra-admin-apps.sh ENV assign <email> Admin|Editor|Mailer`.
 
 ## Rollback

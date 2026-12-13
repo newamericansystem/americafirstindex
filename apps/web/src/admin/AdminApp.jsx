@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { MsalProvider, useIsAuthenticated, useMsal } from '@azure/msal-react';
-import { InteractionStatus, NavigationClient } from '@azure/msal-browser';
+import { EventType, InteractionStatus, NavigationClient } from '@azure/msal-browser';
 import { msalInstance, signIn, signOut } from './auth';
 import { adminApi } from './adminApi';
 import { AdminContext, hasRole } from './hooks';
@@ -106,15 +106,42 @@ function SignedInAdmin() {
   );
 }
 
+/** Entra refuses tokens to users with no app role because the admin API requires assignment. */
+const NOT_ASSIGNED = /AADSTS50105|AADSTS501051/;
+
 function Gate() {
-  const { inProgress } = useMsal();
+  const { instance, inProgress } = useMsal();
   const isAuthenticated = useIsAuthenticated();
+  const [signInError, setSignInError] = useState(null);
+
+  useEffect(() => {
+    const id = instance.addEventCallback((event) => {
+      if (event.eventType === EventType.LOGIN_FAILURE || event.eventType === EventType.ACQUIRE_TOKEN_FAILURE) {
+        setSignInError(event.error);
+      }
+    });
+    return () => id && instance.removeEventCallback(id);
+  }, [instance]);
 
   if (inProgress !== InteractionStatus.None) return <Screen title="Signing in…" />;
+  if (!isAuthenticated && signInError && NOT_ASSIGNED.test(`${signInError.errorMessage ?? signInError.message}`)) {
+    return (
+      <Screen title="You don't have access">
+        <p>
+          Your Microsoft account signed in, but it has no admin role. Ask an administrator to assign you the Admin,
+          Editor, or Mailer role.
+        </p>
+        <div className="adm-actions">
+          <button type="button" className="adm-btn" onClick={() => signIn({ prompt: 'select_account' })}>Use another account</button>
+        </div>
+      </Screen>
+    );
+  }
   if (!isAuthenticated) {
     return (
       <Screen title="Admin sign-in">
         <p>Sign in with your organization&rsquo;s Microsoft account to manage the site.</p>
+        {signInError && <p className="adm-error">Sign-in failed: {signInError.errorMessage || signInError.message}</p>}
         <div className="adm-actions">
           <button type="button" className="adm-btn adm-btn-primary" onClick={() => signIn()}>Sign in with Microsoft</button>
         </div>

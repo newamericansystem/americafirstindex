@@ -38,10 +38,11 @@ function currentAccount() {
   return msalInstance.getActiveAccount() ?? msalInstance.getAllAccounts()[0] ?? null;
 }
 
-export function signIn() {
+export function signIn({ prompt } = {}) {
   return msalInstance.loginRedirect({
     scopes: ADMIN_SCOPES,
     redirectStartPage: window.location.href,
+    ...(prompt ? { prompt } : {}),
   });
 }
 
