@@ -76,7 +76,7 @@ Public:
 
 - `/news` — article cards grid with tag filter; `/news/:slug` — article page (hero, title, date, author, body, share buttons
   for X, Facebook, email, and copy-link that all use the `/share/news/:slug` URL). Set `document.title` and meta description client-side.
-- `/my-district` shows up to 3 articles whose `relatedDistKeys` include the user's districts.
+- The landing page (`/`, step 9) shows up to 3 articles whose `relatedDistKeys` include the visitor's districts.
 - Header nav gains "News" when the `articles` flag is on.
 
 ### Admin UI
@@ -115,11 +115,12 @@ export const notifications = pgTable('notifications', {
 
 - Admin (Editor): CRUD + publish/unpublish/archive/schedule. Button "Also send as email" creates a campaign draft (Part D)
   pre-filled with the notification's title, body, and audience, and opens it in the composer.
-- Public: `GET /v1/notifications/active?state=&cdKey=` — published, within `startsAt..endsAt`. For signed-in users the server
+- Public: `GET /v1/notifications/active?state=&cd=&sldu=&sldl=&county=&vtd=` — published, within `startsAt..endsAt`. For signed-in users the server
   ignores query params and matches the audience against the user's stored districts. Anonymous visitors only see notifications
-  with an empty audience unless they pass a state/cdKey (from DistrictFinder). Cache: anonymous 60 s; signed-in `private`.
+  with an empty audience unless they pass the keys saved by step 7's `location.js`; the server matches those keys against
+  the audience the same way as stored user districts (a visitor without a precinct key never matches a `vtdKey` clause). Cache: anonymous 60 s; signed-in `private`.
 - Web: `SiteBanner` component at the top of every page shows the highest-severity banner notification; dismissal saved in
-  `localStorage` by id. `/my-district` renders `feed` notifications in a "Notices" list (fills the `notices` field from step 9).
+  `localStorage` by id. The landing page renders `feed` notifications in a "Notices" list (fills the `notices` field from step 9).
 
 ## Part D — Email composer (campaigns)
 
@@ -133,7 +134,8 @@ export const notifications = pgTable('notifications', {
 ] }
 ```
 
-- Clauses are ANDed; `in` values are ORed. Allowed fields (whitelist): `state`, `cdKey`, `slduKey`, `sldlKey`, `countyKey`,
+- Clauses are ANDed; `in` values are ORed. Allowed fields (whitelist): `state`, `cdKey`, `slduKey`, `sldlKey`, `countyKey`, `vtdKey`, `locationPrecision`,
+  `signupSource.src` (event attribution),
   `createdAt` (`gte`/`lte`). `{}` or `{ "all": [] }` = everyone.
 - Implement once in `packages/shared/src/audience.js` (zod schema + human-readable summary like "Texas or Oklahoma, in TX-23")
   and in the API as `compileAudience(audience) → SQL condition` using only parameterized values.
@@ -190,7 +192,9 @@ Merge tags (escaped; unknown tags are a validation error): `{{firstName|there}}`
 ### Admin UI
 
 "Email → Campaigns": list with status and stats; composer with subject, preheader, preference category, Markdown body,
-audience builder (state multi-select, district multi-select filtered by state, date filter) with live count, desktop/mobile preview
+audience builder (state multi-select; congressional, state senate, state house, county, and precinct multi-selects filtered by
+state — precincts also by county — loaded from `GET /v1/boundaries?type=&state=`; "has precinct" toggle; event `src`; date filter)
+with live count (precinct audiences show how many matching users have no precinct on file), desktop/mobile preview
 (iframe rendering the final HTML via `POST /:id/render`), test send, submit/approve/schedule/cancel actions, and a stats panel after sending.
 Show a confirmation dialog with the recipient count before final submit.
 
@@ -200,12 +204,12 @@ Show a confirmation dialog with the recipient count before final submit.
   `feature_flags`, `home.hero` (`{ eyebrow, titleBefore, titleHighlight, intro }`), `page.terms`, `page.privacy`, `policies.versions`,
   `email.footer`, `email.requireApproval` (default `true` in prod), `email.testRecipients`, `reminders.schedule`,
   `reminders.sendHourLocal`, `states.voterInfoUrls`, `site.contactEmail`, `site.socialLinks`.
-  Register `map.cd` (step 7) as read-only, `role: 'system'`: the Settings page shows its vintage, feature count, and
-  `publishedAt`, but only `publish-map` writes it (step 0, "Where data lives").
+  Register `boundaries.version`, `map.tiles`, and `map.basemap` (step 7) as read-only, `role: 'system'`: the Settings page
+  shows their version, layer counts, and `publishedAt`, but only the boundaries tool writes them (step 0, "Where data lives").
 - Routes (Admin): `GET /v1/admin/settings`, `PUT /v1/admin/settings/:key` (validated against the registry schema; audited with full before/after).
 - Admin UI "Settings": one card per setting with an editor generated from the schema type (toggle group for flags, text fields,
   Markdown editor for pages, JSON editor with validation for complex values such as `states.voterInfoUrls`).
-- Web: replace the hard-coded "Where We're Fighting" title section in `EndorsedMap.jsx` with values from `home.hero`
+- Web: replace the hard-coded "Where We're Fighting" title section (moved to `HomePage` in step 9) with values from `home.hero`
   (keep the current text as the fallback default and seed it into the setting). Footer links (contact, social) from settings.
 
 ## Verification

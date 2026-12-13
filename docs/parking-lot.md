@@ -1,0 +1,49 @@
+# Parking Lot
+
+Open items that are not yet scheduled into a step plan. When an item is scheduled, note the step here; delete the
+entry once that step is merged.
+
+## Map supports only U.S. House districts
+
+**Scheduled:** step 7 loads state, state senate, state house, county, and precinct boundaries; step 9 shows them in
+the personal view and as Explore-mode layers.
+
+The map renders congressional districts only. It needs layers (or a selector) for U.S. Senate (statewide),
+state senate, state house, county, and precinct.
+
+## Boundary files were sourced inconsistently
+
+**Scheduled:** step 7 replaces them with `data/boundaries/sources.json` (TIGER/Line for districts and counties, DRA
+`v07` for precincts) normalized into one schema; step 9 deletes `apps/web/geojson/`.
+
+Recorded 2026-12-13 from inspecting `apps/web/geojson/`:
+
+- 43 state files are Dave's Redistricting App (DRA) district exports: properties `id`, `NAME`, plus DRA
+  statistics (`TotalPop`, `PopDevPct`, `DemPct`, `RepPct`, `WhitePct`, ...).
+- The five at-large states (DE, ND, SD, VT, WY) have only `id` and `NAME`; they were produced differently.
+- Illinois carries extra styling properties (`text-color`, `text-size`).
+- Alaska and Hawaii are missing.
+
+`dra2020/vtd_data/2020_VTD` contains precincts (VTDs) only, not congressional or legislative districts, so district
+layers come from Census TIGER/Line instead.
+
+## Current precinct boundaries beyond Texas
+
+The DRA 2020 VTDs are a baseline; many counties have redrawn precincts since. Add current state or county precinct
+files (as `sources.json` entries) for each state the organization prioritizes after Texas.
+
+## State lobbying disclosure
+
+Step 9b covers federal LDA filings only. State lobbying registrations and reports differ by state; evaluate per
+priority state (Texas Ethics Commission first).
+
+## Local ordinances and bills
+
+No national source exists. Options: per-city legislative systems (e.g. Legistar APIs), or staff-curated items using
+the tracked-bills editor with a `local` jurisdiction.
+
+## Personalized email content
+
+Precinct chair openings, congressional caucus and committee updates, nearby volunteer opportunities and clubs, state
+legislature bill digests, and scheduled newsletters. The data and audience fields exist after steps 7–11; each email
+type needs its own content source and schedule.

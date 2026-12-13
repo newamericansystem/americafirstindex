@@ -3,10 +3,27 @@
 Read this file completely before starting any other step. Every later step assumes the
 decisions, names, and conventions defined here.
 
+## Mission and positioning
+
+America First Index is a principled, non-partisan civic league organizing disconnected communities across local, state,
+and federal levels to further the communal and economic interests of Americans. It operates as a 501(c)(4) social
+welfare organization.
+
+Non-partisan does not mean non-political. The organization takes positions on issues and bills, grades officeholders,
+and endorses candidates, but:
+- Political campaign activity (endorsements and support for candidates or parties) is never the organization's primary
+  activity. Most of the product is civic information and community organizing.
+- Nothing is exclusive or preferential to any party. Party-specific features (e.g. precinct chair openings) are offered
+  for every party on equal terms, and grades and endorsements follow published criteria, not party labels.
+
+Product and copy decisions must keep both true. The political-law review in step 12 confirms this framing and the
+disclosures it requires.
+
 ## Goal of Phase 1
 
 Turn America First Index from a static infographic into a personalized, admin-managed
-application.
+application whose home page is about the visitor's own community: who represents them at every level, from
+precinct to U.S. Senate, and what is happening that affects them.
 
 **Production downtime is acceptable.** The legacy deployment is torn down in step 1 and the
 public site is offline until step 3 brings up the new hosting. After that, prod deploys on every
@@ -20,10 +37,14 @@ At the end of Phase 1:
    database instead of hard-coded files. No secrets ship to the browser.
 2. Staff manage endorsements, ratings, articles, notifications, the election calendar,
    site text, and email campaigns from an admin panel, without code changes or redeploys.
-3. Visitors sign up with an email and zip code (optionally a street address), confirm
-   their email, and get a "My District" page: U.S. House member, senators, grades,
-   endorsed challenger, state legislators, local officials (where curated), and upcoming
-   election dates for their state.
+3. Visitors give a location once (zip first; street address or device location optional),
+   remembered in their browser, and the home page becomes their personalized landing page: a
+   regional map of the precinct and districts that contain their home, their U.S. House member,
+   senators, grades, endorsed challenger, state legislators, local officials (where curated),
+   relevant federal and state bills, federal lobbying disclosures for their members, and upcoming
+   election dates. The national map remains available through "Explore". Signing up asks for an
+   email and reuses the saved location; more detail (street address for precinct-level updates)
+   is requested later.
 4. Confirmed users receive election reminder emails and staff email campaigns, with
    consent records and one-click unsubscribe.
 5. Infrastructure is defined in Bicep, deployed by GitHub Actions with OIDC, and split
@@ -45,14 +66,15 @@ schema decisions that block them (see "Forward compatibility" below).
 | 4 | `plan-step4.md` | Move Congress.gov data server-side, rotate the leaked key |
 | 5 | `plan-step5.md` | Migrate endorsements and ratings into Postgres and Blob Storage |
 | 6 | `plan-step6.md` | Admin authentication, admin shell, endorsements and ratings admin, audit log |
-| 7 | `plan-step7.md` | District boundaries in PostGIS, map geometry published from PostGIS, zip/address district lookup |
-| 8 | `plan-step8.md` | Volunteer accounts: email + zip sign-up, magic links, consent, preferences |
-| 9 | `plan-step9.md` | "My District" page, senators, state legislators, local officials |
+| 7 | `plan-step7.md` | All boundaries (state, congressional, state legislative, county, precinct) in PostGIS from one source manifest; zip/address/device lookup; boundary and basemap tiles; `LocationPrompt` |
+| 8 | `plan-step8.md` | Volunteer accounts: email sign-up reusing the saved location, magic links, consent, preferences, event attribution |
+| 9 | `plan-step9.md` | Personalized landing page: regional MapLibre map with Explore mode, senators, state legislators, local officials; legacy map removed |
+| 9b | `plan-step9b.md` | Bills (federal and state, tracked and sponsored) and federal lobbying disclosures (LDA) on the landing page |
 | 10 | `plan-step10.md` | Email pipeline, election calendar, scheduled reminders |
 | 11 | `plan-step11.md` | Admin content: articles, notifications, email composer, site settings |
 | 12 | `plan-step12.md` | Hardening, QA, launch, runbooks |
 
-Steps must be executed in order. Each step ends with acceptance criteria; do not start
+Steps must be executed in order (9b runs after 9 and before 10). Each step ends with acceptance criteria; do not start
 the next step until all criteria of the current step pass.
 
 ## Current state (as of the start of Phase 1)
@@ -60,8 +82,9 @@ the next step until all criteria of the current step pass.
 - Repo: `git@github.com:newamericansystem/americafirstindex.git`, default branch `main`.
 - Front end: React 18 + Vite 6, plain JavaScript, single page `src/pages/EndorsedMap/EndorsedMap.jsx`
   rendered from `src/main.jsx`. No router.
-- Map geometry: per-state files in `geojson/` (48 states — Alaska and Hawaii are missing),
-  merged and simplified by `scripts/simplify-geo.js` into `public/geo.json` on `predev`/`prebuild`.
+- Map geometry: per-state files in `geojson/` (48 states — Alaska and Hawaii are missing; sourced inconsistently,
+  see `docs/parking-lot.md`), merged and simplified by `scripts/simplify-geo.js` into `public/geo.json` on
+  `predev`/`prebuild`. Replaced by step 7's manifest-driven boundaries and removed in step 9.
   Each feature has `properties.NAME` (district number as a string, at-large = `"1"`) and
   `properties.state` (USPS abbreviation). The map's district key is `"{state}-{NAME}"`, e.g. `TX-23`, `WY-1`.
 - Ratings: `public/ratings/house.csv` with columns
@@ -93,6 +116,8 @@ If a human asks to change one of these, update this section first, then the affe
 | Queue | Azure Storage Queues on the jobs storage account |
 | Email | Azure Communication Services (ACS) Email; local dev uses Mailpit via an email transport abstraction |
 | Geocoding | Azure Maps Geocoding API (`2023-06-01`), Census Geocoder as fallback |
+| Boundary sources | Census TIGER/Line for state, congressional, state legislative, and county boundaries (state-official files where a mid-decade map is newer than TIGER); `dra2020/vtd_data` release `v07` (2020 VTDs) as the nationwide precinct baseline, replaced by current state files for priority states (Texas first). All listed in `data/boundaries/sources.json` |
+| Map rendering | MapLibre GL JS with PMTiles (`pmtiles` protocol) from Blob Storage; street basemap is a self-hosted Protomaps (OpenStreetMap) U.S. extract. No hosted map-tile vendor |
 | Volunteer auth | Passwordless magic links issued by our API; opaque session cookie. No third-party identity provider in Phase 1 |
 | Admin auth | Microsoft Entra ID (workforce tenant) app registration with app roles; admin SPA uses MSAL; API validates JWTs with `jose` |
 | Front-end hosting | Azure Static Web Apps (Standard) at `https://<DOMAIN>` |
@@ -113,18 +138,18 @@ admin auth and cookie sessions. A dedicated `api.` subdomain is portable and sta
 | Kind of data | Examples | Source of truth | How browsers get it | Who changes it |
 |---|---|---|---|---|
 | Editorial content | Endorsements, ratings, articles, notifications, elections, local officials, site text | Postgres content tables (`draft`/`published`/`archived`) | Public API routes | Staff, in the admin panel (steps 6, 9–11) |
-| Synced public data | Members of Congress, sponsored bills, state legislators | Postgres, filled by scheduled jobs | Public API routes | Jobs; never edited by hand |
-| Reference geometry | Congressional, state legislative, and county boundaries | PostGIS `boundaries` table, loaded from versioned files in `data/boundaries/` | One simplified, content-addressed GeoJSON file per map layer, published from PostGIS to the `media` container and announced in public setting `map.cd` (step 7) | Developers, through a PR plus the boundaries runbook. Not editable in the admin panel |
+| Synced public data | Members of Congress, federal and state bills, state legislators, FEC committee names, LDA filings | Postgres, filled by scheduled jobs | Public API routes | Jobs; never edited by hand (staff only review lobbying matches) |
+| Reference geometry | State, congressional, state legislative, county, and precinct boundaries | PostGIS `boundaries` table, loaded from the sources in `data/boundaries/sources.json` | The visitor's own boundaries: simplified GeoJSON from `/v1/boundaries/:type/:key` (immutable per `boundaries.version`). Explore mode: one content-addressed `boundaries.pmtiles` published from PostGIS to the `media` container (setting `map.tiles`). Basemap: `basemap.pmtiles` in `media` (setting `map.basemap`) | Developers, through a PR plus the boundaries runbook. Not editable in the admin panel |
 
 Rules that follow from this:
 - The web bundle contains code, styles, and site chrome only. No content data, ratings, photos, or map geometry
   ship inside it once step 7 is done.
 - Never store a reference to "the current incumbent" in content tables. Derive it at read time from the current
   member for the district (`members.is_current`), so resignations, vacancies, and new terms need no content edits.
-- Geometry is never served per request from Postgres for the national map. Publish a static file and let browsers
-  cache it; per-feature API routes (step 7 `/v1/boundaries/:type/:key`) are for small, single-district shapes.
-- Larger future layers (precincts/VTDs, about 700 MB raw nationally) use the same publish-from-PostGIS flow but as
-  vector tiles (PMTiles in Blob Storage, rendered with MapLibre GL). That is Phase 2 work; see the step 12 backlog.
+- Geometry for browsing (Explore mode) is never served per request from Postgres: publish tiles and let browsers
+  fetch only what's visible. The per-boundary API route is for the handful of shapes around one visitor, cached immutably.
+- A personalized page loads only the visitor's own boundaries plus basemap tiles; national layers load only when the
+  visitor explores.
 
 ## Placeholders that require human input
 
@@ -217,7 +242,13 @@ Before step 2, ask the human for these values and record them in
   `List-Unsubscribe` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers.
 - Do not build SMS in Phase 1 (TCPA consent requirements are out of scope).
 - Store the minimum personal data: email, zip, resolved district IDs, consent records.
-  Do not persist full street addresses — geocode, resolve districts, discard the address.
+  Do not persist full street addresses or device coordinates — geocode, resolve districts, discard them. The browser
+  stores the same minimum (zip and boundary keys).
+- Data licenses: credit the U.S. Census Bureau, OpenStreetMap contributors (ODbL), and Dave's Redistricting
+  (`dra2020/vtd_data`, CC BY-SA 4.0) on the map. Published derivatives of the DRA data (the boundary tiles) are offered
+  under CC BY-SA 4.0, and that data is never sold.
+- Lobbying data: say "reported lobbying on", never "supports" or "opposes". Never use FEC individual-contributor
+  names for solicitation or outreach.
 - Provide account deletion (step 8). Deletion must remove personal data, not just flag it.
 - Before launch (step 12), the human should obtain a political-law review of the email
   program and the endorsement disclaimers ("Paid for by..." if applicable).
