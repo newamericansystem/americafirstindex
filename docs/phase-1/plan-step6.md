@@ -31,19 +31,19 @@ Role meaning:
 
 `Admin` implicitly has `Editor` and `Mailer` permissions.
 
-- [ ] Write `infra/scripts/entra-admin-apps.sh ENV` that creates both registrations idempotently with
+- [x] Write `infra/scripts/entra-admin-apps.sh ENV` that creates both registrations idempotently with
       `az ad app create/update`, `az ad sp create`, and `az rest` calls to Microsoft Graph for `appRoles`,
       `oauth2PermissionScopes`, `requiredResourceAccess`, `appRoleAssignmentRequired`, and admin consent
       (`POST /oauth2PermissionGrants` for the SPA's service principal → API's service principal, scope `access_as_admin`,
       `consentType: AllPrincipals`). Generate stable GUIDs for roles/scopes once and keep them in the script.
-- [ ] The script prints `SPA_CLIENT_ID`, `API_CLIENT_ID`, and the role IDs.
-- [ ] **HUMAN** (requires Application Administrator or Cloud Application Administrator): run the script for
+- [x] The script prints `SPA_CLIENT_ID`, `API_CLIENT_ID`, and the role IDs.
+- [x] **HUMAN** (requires Application Administrator or Cloud Application Administrator): run the script for
       `dev` and `prod`; then assign roles to staff: Enterprise applications → `afi-admin-api-{env}` → Users and groups →
       Add assignment (or `az rest POST /servicePrincipals/{apiSpId}/appRoleAssignedTo`). Use a security group per role
       if the tenant has Entra ID P1; otherwise assign users directly.
-- [ ] Record client IDs in `values.md`. Set the API app settings `ENTRA_TENANT_ID` and `ENTRA_ADMIN_API_CLIENT_ID`
+- [x] Record client IDs in `values.md`. Set the API app settings `ENTRA_TENANT_ID` and `ENTRA_ADMIN_API_CLIENT_ID`
       via Bicep parameters (add them to `main.bicep` and both `.bicepparam` files) and redeploy infra.
-- [ ] Web build env (non-secret, per environment, add to `deploy.yml`/`preview.yml`):
+- [x] Web build env (non-secret, per environment, add to `deploy.yml`/`preview.yml`):
       `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_ADMIN_SPA_CLIENT_ID`, `VITE_ENTRA_ADMIN_API_SCOPE=api://afi-admin-api-{env}/access_as_admin`.
 
 ## Part B — API admin authentication
@@ -154,20 +154,36 @@ Requirements:
 
 ## Verification
 
-- [ ] Unit/integration tests: token verification (valid, expired, wrong audience, missing role), role enforcement per route,
+- [x] Unit/integration tests: token verification (valid, expired, wrong audience, missing role), role enforcement per route,
       audit rows written for every mutation, optimistic concurrency 409, publish uniqueness 409, CSV import errors.
 - [ ] In dev: a user with `Editor` creates a draft endorsement for a new district, uploads a photo, publishes it,
       and within 5 minutes the district shows as endorsed on the public map and in the carousel — no deploy.
 - [ ] In dev: upload a modified copy of the ratings CSV, review the diff, publish; map colors change accordingly.
 - [ ] A user without a role sees the access-denied screen; calling admin endpoints with their token returns 403.
-- [ ] Public bundle check: `npx vite-bundle-visualizer` (or inspect `dist/assets`) shows MSAL only in the admin chunk.
+- [x] Public bundle check: `npx vite-bundle-visualizer` (or inspect `dist/assets`) shows MSAL only in the admin chunk.
 
 ## Acceptance criteria
 
 - [ ] Admin sign-in with Entra ID works in dev and prod, with Admin/Editor/Mailer roles enforced by the API.
 - [ ] Editors manage endorsements (including photos) and ratings periods end to end from the UI.
 - [ ] All admin writes are audited and viewable by Admins.
-- [ ] The public site's bundle size is not materially increased (< 5% growth).
+- [x] The public site's bundle size is not materially increased (< 5% growth).
+
+## Implementation notes
+
+- **Caches.** Only `/v1/config` has an in-memory cache, and nothing in this step changes config. Public endorsement
+  and ratings routes read the database on every request, so there is nothing to clear; visitors see changes once the
+  5-minute `max-age` lapses.
+- **House seats.** "A district that exists on the map" is checked against `HOUSE_SEATS` (2020 apportionment) in
+  `@afi/shared`, which a test keeps in step with the map's geojson. AK and HI are valid seats though not drawn on the map.
+- **Routing.** The public app keeps `BrowserRouter`: a data router (needed for `useBlocker`) added ~18 kB gzipped
+  (+28%) to the public bundle. The unsaved-changes guard instead wraps the router's navigator and `beforeunload`; it
+  does not intercept the browser's back button.
+- **Bundle.** Public JS is 69.4 kB gzipped vs. 67.9 kB on `main` (+2.1%); MSAL and zod are only in the `AdminApp` chunk.
+- **PR previews** use dev's admin apps but can't sign in: SPA redirect URIs don't allow wildcards.
+- **Identifier URI.** If the tenant's app-management policy rejects `api://afi-admin-api-{env}`, the script falls back
+  to `api://{API_CLIENT_ID}` and prints the scope to use for `VITE_ENTRA_ADMIN_API_SCOPE`.
+- Roles can be assigned with `./infra/scripts/entra-admin-apps.sh ENV assign <email> Admin|Editor|Mailer`.
 
 ## Rollback
 

@@ -51,11 +51,17 @@ jobs:
         run: npm run build -w @afi/web -- --outDir dist-dev
         env:
           VITE_API_BASE_URL: https://app-afi-api-dev-pfhek.azurewebsites.net
+          VITE_ENTRA_TENANT_ID: 6594b8a2-0781-4a07-85f4-62ab8172d4d6
+          VITE_ENTRA_ADMIN_SPA_CLIENT_ID: f51dea85-2b1f-4139-abc8-ee0719877dfb
+          VITE_ENTRA_ADMIN_API_SCOPE: api://afi-admin-api-dev/access_as_admin
 
       - name: Build web (prod)
         run: npm run build -w @afi/web -- --outDir dist-prod
         env:
           VITE_API_BASE_URL: https://api.americafirstindex.us
+          VITE_ENTRA_TENANT_ID: 6594b8a2-0781-4a07-85f4-62ab8172d4d6
+          VITE_ENTRA_ADMIN_SPA_CLIENT_ID: 3e61b171-82b5-4b71-ae1b-f250453a2653
+          VITE_ENTRA_ADMIN_API_SCOPE: api://afi-admin-api-prod/access_as_admin
 
       - name: Stage deploy packages
         run: |

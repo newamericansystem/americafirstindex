@@ -7,6 +7,9 @@ export declare const STATE_NAMES: Readonly<Record<string, string>>;
 export declare const STATE_FIPS_TO_USPS: Readonly<Record<string, string>>;
 export declare const USPS_TO_STATE_FIPS: Readonly<Record<string, string>>;
 export declare const AT_LARGE_STATES: readonly string[];
+export declare const HOUSE_SEATS: Readonly<Record<string, number>>;
+
+export declare function isHouseDistrict(distKey: string | null | undefined): boolean;
 
 export declare function toMapDistKey(csvDistrict: string | null | undefined): string | null;
 export declare function parseDistKey(distKey: string | null | undefined): District | null;

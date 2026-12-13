@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   AT_LARGE_STATES,
+  HOUSE_SEATS,
+  isHouseDistrict,
   STATE_FIPS_TO_USPS,
   STATE_NAMES,
   USPS_TO_STATE_FIPS,
@@ -76,6 +79,27 @@ describe('formatCsvDistrict', () => {
     expect(formatCsvDistrict({ state: 'XX', district: 1 })).toBeNull();
     expect(formatCsvDistrict({ state: 'TX', district: 0 })).toBeNull();
     expect(formatCsvDistrict({ state: 'TX', district: 1.5 })).toBeNull();
+  });
+});
+
+describe('isHouseDistrict', () => {
+  it('accepts seats that exist and rejects ones that do not', () => {
+    expect(isHouseDistrict('TX-38')).toBe(true);
+    expect(isHouseDistrict('WY-AL')).toBe(true);
+    expect(isHouseDistrict('TX-39')).toBe(false);
+    expect(isHouseDistrict('DC-1')).toBe(false);
+    expect(isHouseDistrict('nope')).toBe(false);
+  });
+
+  it('totals 435 seats and matches every district on the map', () => {
+    expect(Object.values(HOUSE_SEATS).reduce((a, b) => a + b, 0)).toBe(435);
+    const geoDir = new URL('../../../apps/web/geojson/', import.meta.url);
+    for (const file of readdirSync(geoDir)) {
+      const { features } = JSON.parse(readFileSync(new URL(file, geoDir), 'utf8'));
+      const districts = features.map((f) => Number(f.properties.NAME)).sort((a, b) => a - b);
+      const state = Object.entries(STATE_NAMES).find(([, name]) => name.toLowerCase().replace(/ /g, '') === file.replace('.geojson', ''))?.[0];
+      expect(districts, file).toEqual(Array.from({ length: HOUSE_SEATS[state] }, (_, i) => i + 1));
+    }
   });
 });
 

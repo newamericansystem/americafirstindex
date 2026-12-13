@@ -11,7 +11,7 @@ Names and IDs only. Never put secrets in this file.
 | `<SUBSCRIPTION_ID>` | `4f38ff76-0933-4cbf-9746-92570fc83a3f` ("Azure subscription 1") | `az account show` (step 1) |
 | `<TENANT_ID>` | `6594b8a2-0781-4a07-85f4-62ab8172d4d6` ("newamericansystem us", `NETORGFT20364170.onmicrosoft.com`) | `az account show` (step 1) |
 | `<GITHUB_REPO>` | `newamericansystem/americafirstindex` | `git remote` |
-| `<ADMIN_EMAILS>` | `president@newamericansystem.us`, `cscusa1776@gmail.com` | Human (step 1). The Gmail account is outside the tenant and must be invited as an Entra B2B guest before it can be assigned the Admin app role |
+| `<ADMIN_EMAILS>` | `president@newamericansystem.us`, `cscusa1776@gmail.com` | Human (step 1). The Gmail address exists in the tenant as member `cscusa1776__gmail.com@NETORGFT20364170.onmicrosoft.com` (created by GoDaddy); it signs in with that UPN and its own tenant password |
 | `<MAIL_FROM_DOMAIN>` | `mail.americafirstindex.us` | Human (step 1) |
 | `<ORG_POSTAL_ADDRESS>` | 5900 Balcones Dr. Suite 23684, Austin, TX 78731 US | Human (step 1) |
 | `<DNS_PROVIDER>` | GoDaddy (nameservers `ns29.domaincontrol.com`, `ns30.domaincontrol.com`) | `dig NS`, `whois` (step 1) |
@@ -91,6 +91,21 @@ of 30 everywhere and is not reliable).
 
 To use another region, open a support request with issue type "Service and subscription limits (quotas)".
 `Microsoft.Quota` was registered on the subscription during this investigation.
+
+## Admin Entra apps (step 6)
+
+Printed by `infra/scripts/entra-admin-apps.sh ENV`. Role IDs are fixed in the script and the same in both environments.
+
+| Item | dev | prod |
+|---|---|---|
+| `afi-admin-api-{env}` client ID (`API_CLIENT_ID`) | `fb3d47f9-143c-41bc-b7a9-3633c32fc210` | `92deb901-d26a-4349-8942-829544b730ae` |
+| `afi-admin-spa-{env}` client ID (`SPA_CLIENT_ID`) | `f51dea85-2b1f-4139-abc8-ee0719877dfb` | `3e61b171-82b5-4b71-ae1b-f250453a2653` |
+| API scope | `api://afi-admin-api-dev/access_as_admin` | `api://afi-admin-api-prod/access_as_admin` |
+| Role IDs | Admin `aaff51bb-d149-4a02-b4ea-35c826e0a622`, Editor `bba6fe07-f9c1-4020-8e54-742036e4476f`, Mailer `7ef57d52-5a9f-4185-bcf3-b9eb23631f04` | same |
+| Role assignments | Admin: `president@newamericansystem.us`, `cscusa1776__gmail.com@NETORGFT20364170.onmicrosoft.com` | same |
+
+The script was run as `support@newamericansystem.us`, the tenant's Global Administrator (GoDaddy-provisioned).
+That account has no Azure subscription access; sign in with `az login --allow-no-subscriptions` to run it.
 
 ## Domain
 
