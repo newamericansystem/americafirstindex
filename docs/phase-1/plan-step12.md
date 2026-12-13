@@ -7,7 +7,7 @@ and leave runbooks so the site can be operated without the original builders.
 
 ## Prerequisites
 
-- Steps 1–11 merged and deployed to dev and prod (features still flag-gated off in prod).
+- Steps 1–11 (including 9b) merged and deployed to dev and prod (features still flag-gated off in prod).
 
 ## Part A — Security hardening
 
@@ -19,8 +19,8 @@ and leave runbooks so the site can be operated without the original builders.
     `database-url`, and the deploy workflow's migrate step at `database-url-migrate`. Generate the `afi_app` password in the
     infra workflow like `session-secret` (create-if-missing) and set it with `ALTER ROLE` in the migrate step.
 - [ ] **Enforce CSP**: switch `content-security-policy-report-only` to `content-security-policy` in
-      `staticwebapp.config.json` after confirming no violations in the browser console across all pages (map, my-district,
-      news, account, admin login flow).
+      `staticwebapp.config.json` after confirming no violations in the browser console across all pages (landing page with and without a
+      saved location, Explore mode, news, account, admin login flow). MapLibre needs `worker-src blob:` (added in step 9).
 - [ ] **Admin MFA**: **HUMAN** creates an Entra Conditional Access policy requiring MFA for the `afi-admin-spa-prod` and
       `afi-admin-api-prod` apps (requires Entra ID P1; otherwise enable Security Defaults or per-user MFA for staff accounts).
 - [ ] **Dependency and secret scanning**: add `.github/dependabot.yml` (npm weekly for root workspace, GitHub Actions monthly);
@@ -44,7 +44,7 @@ Add to Bicep (`modules/alerts.bicep`) with an action group emailing `<ADMIN_EMAI
 | Site availability | Availability test on `https://<DOMAIN>/` (checks for "America First Index" in the body) |
 | API errors | 5xx rate > 2% over 10 min |
 | API latency | p95 > 1.5 s over 15 min |
-| Function failures | Any failed execution of `syncMembers`, `scheduleReminders`, `dispatchCampaigns`, `sendEmail` (> 5 in 15 min) |
+| Function failures | Any failed execution of `syncMembers`, `syncStateLegislators`, `syncStateBills`, `syncLda`, `scheduleReminders`, `dispatchCampaigns`, `sendEmail` (> 5 in 15 min) |
 | Poison queue | `email-outbound-poison` message count > 0 |
 | Email bounce rate | Log query: bounced / sent over 24 h > 5% |
 | Postgres | CPU > 80% for 15 min; storage > 80%; connection failures |
@@ -55,13 +55,15 @@ Add to Bicep (`modules/alerts.bicep`) with an action group emailing `<ADMIN_EMAI
 - [ ] **Backup drill**: restore the dev Postgres server to a point in time (`az postgres flexible-server restore`) into a temporary
       server, connect, verify row counts, then delete it. Record the steps and timing in the DB runbook.
 - [ ] **Load test** (Azure Load Testing or `k6` from a laptop) against dev, scaled to prod SKUs temporarily if needed:
-      50 requests/second for 10 minutes mixing `/v1/ratings/house`, `/v1/endorsements`, `/v1/lookup/zip/:zip`, `/v1/my-district?zip=`.
+      50 requests/second for 10 minutes mixing `/v1/ratings/house`, `/v1/endorsements`, `/v1/lookup/zip/:zip`, `/v1/my-district?state=&cd=...`,
+      `/v1/boundaries/:type/:key`, `/v1/legislation`, and `/v1/members/:id/lobbying`.
       Targets: p95 < 500 ms, 0 errors. Tune indexes or caching if needed.
 
 ## Part C — Quality assurance
 
 - [ ] Automated: add Playwright end-to-end tests in `apps/web/e2e/` run in CI against the dev deployment after deploy:
-      map loads and a district click shows a member; `/my-district?zip=` anonymous flow; sign-up through Mailpit is local-only,
+      Explore map loads and a district click shows a member; anonymous zip flow on `/` shows the regional map and
+      representatives; `/district/TX-23` deep link; sign-up through Mailpit is local-only,
       so in CI use a test-only API route enabled solely when `APP_ENV=dev` that returns the latest token for a `+e2e` email address.
 - [ ] Accessibility: run `@axe-core/playwright` on main pages; fix serious/critical issues. Keyboard navigation for forms and admin.
 - [ ] Manual QA checklist (write `docs/phase-1/QA_CHECKLIST.md` and run it in dev, then prod with flags enabled for staff testing):
@@ -69,12 +71,14 @@ Add to Bicep (`modules/alerts.bicep`) with an action group emailing `<ADMIN_EMAI
   - Every admin page for each role (Admin, Editor, Mailer, no role).
   - Email rendering in Gmail (web + mobile), Outlook (web + desktop), Apple Mail.
   - Account deletion removes data (verify in DB) and stops all email.
-- [ ] Lighthouse (mobile) ≥ 85 performance and ≥ 95 accessibility on `/`, `/my-district`, `/news`, `/join`.
+- [ ] Lighthouse (mobile) ≥ 85 performance and ≥ 95 accessibility on `/` (with and without a saved location), `/news`, `/join`.
 
 ## Part D — Content and legal readiness (HUMAN-led; the agent prepares checklists and admin tooling)
 
 - [ ] Political-law review of: email program and consent language, endorsement presentation and any required disclaimers
-      ("Paid for by ..." in the site footer if applicable), privacy policy, terms of service.
+      ("Paid for by ..." in the site footer if applicable), the organization's non-partisan 501(c)(4) positioning
+      alongside endorsements (step 0: campaign activity is not the primary activity and favors no party), tracked-bill positions and lobbying presentation (step 9b), precinct chair
+      outreach, privacy policy, terms of service.
 - [ ] Publish final Terms and Privacy Policy in Settings; set `policies.versions`.
 - [ ] Staff enter verified upcoming elections and deadlines for priority states (every published election needs a `sourceUrl`),
       and voter info URLs for all states.
@@ -87,7 +91,7 @@ Add to Bicep (`modules/alerts.bicep`) with an action group emailing `<ADMIN_EMAI
 
 Enable flags in Settings → `feature_flags`, one at a time, watching dashboards for 24 hours between each:
 
-1. `myDistrict` — anonymous zip lookup and "My District" page + DistrictFinder on the map.
+1. `myDistrict` — location prompt and the personalized landing page (regional map, representatives, bills, lobbying).
 2. `signup` — Join/Sign in, accounts, reminder emails.
 3. `notifications` — banners and notices.
 4. `articles` — News section.
@@ -101,7 +105,8 @@ Enable flags in Settings → `feature_flags`, one at a time, watching dashboards
 - [ ] Confirm the legacy resources from step 1 are gone (`az webapp list --query "[?name=='americafirstindex']"` is empty, no
       `AZUREAPPSERVICE_*` or `VITE_CONGRESS_API_KEY` GitHub secrets) and the old Congress.gov key has been deactivated (step 4).
 - [ ] Remove unused entries from `.env.example` files.
-- [ ] Confirm `apps/web/dist-prod` contains no `geo.json`, `ratings/`, or endorsement images (all served from the API or Blob Storage).
+- [ ] Confirm `apps/web/dist-prod` contains no `geo.json`, `ratings/`, or endorsement images (all served from the API or Blob Storage),
+      and `apps/web/geojson/` no longer exists.
 - [ ] Replace the root `README.md` (currently the GitHub profile template) with a project README: what the app is, architecture
       diagram (Mermaid), repo layout, local development, deployment, and links to runbooks.
 
@@ -113,24 +118,23 @@ Write one file per topic, each with: when to use it, prerequisites, exact steps/
 |---|---|
 | `deploy-and-rollback.md` | How deploys flow (PR → dev → approval → prod), rolling back the API, web, and jobs by re-running an earlier `deploy.yml` run, jobs, and migrations (forward-fix policy; never edit applied migrations) |
 | `secrets-rotation.md` | Rotating Congress.gov, Azure Maps, ACS keys, Postgres passwords, session and unsubscribe secrets (using the `_PREVIOUS` variables) |
-| `boundaries.md` | Written in step 7 — updating districts after redistricting, republishing the map file (`ops.yml`), and re-resolving users |
+| `boundaries.md` | Written in step 7 — editing `data/boundaries/sources.json`, reloading after redistricting or a new precinct release, republishing tiles and the yearly basemap (`ops.yml`), and re-resolving users |
 | `email-operations.md` | Pausing all sending (disable `sendEmail`, `dispatchCampaigns`, `scheduleReminders`), handling a bounce spike, draining/replaying the poison queue, deliverability checks (Postmaster Tools, DMARC reports) |
 | `database.md` | Connecting safely (temporary firewall rule), point-in-time restore (from the drill), scaling the SKU, running ad-hoc read queries |
 | `admin-access.md` | Granting/revoking Admin/Editor/Mailer roles in Entra, removing a departed staff member |
 | `content-operations.md` | Uploading a new ratings period, publishing endorsements, election calendar upkeep each cycle |
-| `data-sync.md` | Congress.gov and Open States sync jobs: manual triggers, failure modes, backfills |
+| `data-sync.md` | Congress.gov, Open States (legislators and bills), FEC committees, and LDA sync jobs: manual triggers, failure modes, backfills, reviewing lobbying matches |
 | `incident-response.md` | Who to contact, where to look first (alerts → App Insights → logs), status communication, privacy incident steps (data exposure) |
-| `costs.md` | Expected monthly costs per resource, budget alerts, how to scale down dev when idle |
+| `costs.md` | Expected monthly costs per resource (including Blob egress for map tiles and Azure Maps geocoding volume), budget alerts, how to scale down dev when idle |
 
 ## Part H — Phase 2 backlog (record, do not build)
 
 Create `docs/phase-2/BACKLOG.md` listing items deferred from Phase 1:
 private endpoints/VNet integration for Postgres, Key Vault, and storage; Entra authentication for Postgres; shared rate-limit store;
 zero-downtime API deploys (move prod to a `P0v3` plan with a staging slot and slot swaps);
-per-user feature flags / staff preview mode; Senate ratings content; map inset for Alaska and Hawaii;
-precinct (VTD) map layer from `dra2020/vtd_data` (pin the `v07` release, which still has polygons, and a commit SHA; CC BY-SA 4.0
-attribution and its no-sell clause) loaded into PostGIS and published as PMTiles in Blob Storage, rendered with MapLibre GL —
-the same publish-from-PostGIS flow as step 7, with the national district layer moved into the same tiles; volunteer opportunities,
+per-user feature flags / staff preview mode; Senate ratings content; map insets for Alaska and Hawaii; everything in
+`docs/parking-lot.md` not scheduled by then (current precinct files beyond Texas, state lobbying disclosure, local
+ordinances); volunteer opportunities,
 events, and chapter pages (Phase 2 roadmap); bill action alerts; shareable rep cards; SMS (with TCPA review); server-side rendering
 for public pages if SEO requires it.
 

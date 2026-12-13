@@ -9,7 +9,7 @@
 
 ## Prerequisites
 
-- Step 9 complete.
+- Step 9b complete.
 - Prod ACS sending-limit increase requested (step 2) — check status with the human.
 - **HUMAN**: provide `<ORG_POSTAL_ADDRESS>` for email footers.
 
@@ -30,7 +30,7 @@ export const elections = pgTable('elections', {
   electionDate: date('election_date').notNull(),
   cycle: integer('cycle').notNull(),
   scope: text('scope').notNull().default('statewide'), // 'statewide' | 'districts'
-  boundaryKeys: text('boundary_keys').array(),        // for scope 'districts' (special elections): ["TX-18", "TX-U-4"]
+  boundaryKeys: text('boundary_keys').array(),        // for scope 'districts' (special or local elections): ["TX-18", "TX-U-4", "48453"]
   description: text('description'),
   infoUrl: text('info_url'),                          // official state page for voters
   sourceUrl: text('source_url'),                      // where staff verified the dates — required to publish
@@ -164,7 +164,7 @@ bulk-create dialog; CSV import with preview; a "Coverage" view listing states wi
 - `GET /v1/elections/:id.ics` — iCalendar file with one all-day event per deadline (generate by hand; RFC 5545 line folding and escaping).
 - `/v1/my-district` now fills `elections`: published upcoming elections for the user's state where `scope = 'statewide'` or
   `boundaryKeys` overlaps the user's keys.
-- "Upcoming Elections" section on `/my-district`: next election card with countdown, deadline list (past deadlines greyed out),
+- "Upcoming Elections" section on the landing page (`/`, step 9): next election card with countdown, deadline list (past deadlines greyed out),
   "Add to calendar" (`.ics`) and "Official voter info" (`infoUrl` or `states.voterInfoUrls[state]`).
 
 ## Part E — Reminder scheduler
@@ -183,7 +183,14 @@ Function `scheduleReminders`, timer `0 5 * * * *` (every hour at :05):
 
 Template `electionReminder` (subject examples): "Voter registration closes in 3 days in Texas",
 "Early voting starts today in Texas", "Election Day is tomorrow". Body: deadline, date and time note, election name,
-official voter info link, link to `/my-district`, footer with postal address and unsubscribe.
+official voter info link, link to the landing page, footer with postal address and unsubscribe.
+
+### Address nudge
+
+Function `addressNudge` (timer `0 0 16 * * 2`, weekly): active users with `locationPrecision = 'zip'`, signed up 7+ days
+ago, with `actionAlerts` on and no suppression, get one email "Add your address to see your precinct and local
+opportunities" linking to `/account#location`. `dedupeKey = address-nudge:{userId}` so each user gets it once.
+Template `addressNudge`, category `reminder`.
 
 ## Part F — Admin email log
 
