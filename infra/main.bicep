@@ -20,6 +20,12 @@ param postgresAdminLogin string = 'afiadmin'
 @description('Developer IPs allowed to reach Postgres (dev only)')
 param devClientIps array = []
 
+@description('Entra tenant for admin sign-in. Admin routes return 503 while this or entraAdminApiClientId is empty.')
+param entraTenantId string = ''
+
+@description('Client ID of afi-admin-api-{env}, printed by infra/scripts/entra-admin-apps.sh')
+param entraAdminApiClientId string = ''
+
 @allowed(['B1', 'B2', 'B3'])
 param apiPlanSku string = env == 'prod' ? 'B2' : 'B1'
 
@@ -129,6 +135,8 @@ module api 'modules/appservice-api.bicep' = {
     storageAccountName: storage.outputs.name
     mediaBaseUrl: '${storage.outputs.blobEndpoint}media'
     appInsightsConnectionString: monitoring.outputs.appInsightsConnectionString
+    entraTenantId: entraTenantId
+    entraAdminApiClientId: entraAdminApiClientId
   }
 }
 

@@ -11,6 +11,8 @@ param mailFrom string
 param storageAccountName string
 param mediaBaseUrl string
 param appInsightsConnectionString string
+param entraTenantId string
+param entraAdminApiClientId string
 
 func kvRef(vaultUri string, secretName string) string =>
   '@Microsoft.KeyVault(SecretUri=${vaultUri}secrets/${secretName}/)'
@@ -63,8 +65,8 @@ resource app 'Microsoft.Web/sites@2024-11-01' = {
         { name: 'MAIL_FROM', value: mailFrom }
         { name: 'STORAGE_ACCOUNT_NAME', value: storageAccountName }
         { name: 'MEDIA_BASE_URL', value: mediaBaseUrl }
-        { name: 'ENTRA_TENANT_ID', value: '' }
-        { name: 'ENTRA_ADMIN_API_CLIENT_ID', value: '' }
+        { name: 'ENTRA_TENANT_ID', value: entraTenantId }
+        { name: 'ENTRA_ADMIN_API_CLIENT_ID', value: entraAdminApiClientId }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
         { name: 'SCM_DO_BUILD_DURING_DEPLOYMENT', value: 'false' }
       ]

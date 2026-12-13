@@ -11,7 +11,10 @@ import configRoutes from './routes/config.ts';
 import memberRoutes from './routes/members.ts';
 import endorsementRoutes from './routes/endorsements.ts';
 import ratingRoutes from './routes/ratings.ts';
+import adminRoutes from './routes/admin/index.ts';
+import { createAdminTokenVerifier, type AdminTokenVerifier } from './plugins/admin-auth.ts';
 import { createMediaService, type MediaService } from './services/media.ts';
+import type { JWTVerifyGetKey } from 'jose';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -28,7 +31,15 @@ export type BuildAppOptions = {
   config: Config;
   logger?: boolean;
   congressClient?: CongressSource | null;
+  /** Signing keys for admin tokens; tests pass a local JWKS instead of Entra's. */
+  adminJwks?: JWTVerifyGetKey;
 };
+
+function adminVerifier(config: Config, jwks?: JWTVerifyGetKey): AdminTokenVerifier | null {
+  const tenantId = config.ENTRA_TENANT_ID;
+  const audience = config.ENTRA_ADMIN_API_CLIENT_ID;
+  return tenantId && audience ? createAdminTokenVerifier({ tenantId, audience, jwks }) : null;
+}
 
 function defaultCongressClient(app: FastifyInstance, config: Config): CongressSource | null {
   const apiKey = config.CONGRESS_API_KEY;
@@ -41,7 +52,7 @@ function defaultCongressClient(app: FastifyInstance, config: Config): CongressSo
   return new CongressClient({ apiKey });
 }
 
-export async function buildApp({ config, logger = true, congressClient }: BuildAppOptions): Promise<FastifyInstance> {
+export async function buildApp({ config, logger = true, congressClient, adminJwks }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: true,
     logger: logger && {
@@ -72,6 +83,7 @@ export async function buildApp({ config, logger = true, congressClient }: BuildA
   await app.register(memberRoutes);
   await app.register(endorsementRoutes);
   await app.register(ratingRoutes);
+  await app.register(adminRoutes, { prefix: '/v1/admin', verify: adminVerifier(config, adminJwks) });
 
   return app;
 }

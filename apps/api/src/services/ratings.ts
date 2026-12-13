@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { ratingPeriods, ratings, type Db } from '@afi/db';
-import { parseDistKey, parseRatingsCsv, type CsvIssue } from '@afi/shared';
-import { audit, type AuditEntry } from '../lib/audit.ts';
+import { formatCsvDistrict, parseDistKey, parseRatingsCsv, type CsvIssue } from '@afi/shared';
+import { audit, type AuditEntry, type DbOrTx } from '../lib/audit.ts';
 import { badRequest, conflict, notFound } from '../lib/http-errors.ts';
 import type { MediaService } from './media.ts';
 
@@ -159,6 +159,14 @@ export function createRatingsService({ db, media }: { db: Db; media: MediaServic
         FROM members m
         WHERE r.period_id = ${p.id} AND m.dist_key = r.dist_key AND m.is_current AND m.chamber = 'house'`);
 
+      await audit(tx, {
+        actor,
+        action: 'ratings.import',
+        entity: 'rating_period',
+        entityId: p.id,
+        diff: { label: name, filename: filename ?? null, rowCount: rows.length },
+      });
+
       // Last, so a failed upload rolls the period back.
       if (media) {
         const path = `ratings/${p.id}.csv`;
@@ -173,44 +181,117 @@ export function createRatingsService({ db, media }: { db: Db; media: MediaServic
       return p;
     });
 
-    const result = await preview(period.id);
-    await audit(db, {
-      actor,
-      action: 'ratings.import',
-      entity: 'rating_period',
-      entityId: period.id,
-      diff: { label: name, filename: filename ?? null, rowCount: result.rowCount },
-    });
-    return { ok: true, period, preview: result, warnings };
+    return { ok: true, period, preview: await preview(period.id), warnings };
+  }
+
+  /** Fails with 404 when the period is missing and 409 when it is not a draft. */
+  async function lockDraft(tx: DbOrTx, periodId: string, verb: string): Promise<RatingPeriod> {
+    const [existing] = await tx.select().from(ratingPeriods).where(eq(ratingPeriods.id, periodId)).for('update').limit(1);
+    if (!existing) throw notFound('Rating period not found');
+    if (existing.status !== 'draft') throw conflict(`Only draft periods can be ${verb} (this one is ${existing.status})`);
+    return existing;
   }
 
   async function publishPeriod(periodId: string, actor: Actor): Promise<RatingPeriod> {
-    const now = new Date();
-    const [published] = await db
-      .update(ratingPeriods)
-      .set({ status: 'published', publishedAt: now, updatedAt: now })
-      .where(and(eq(ratingPeriods.id, periodId), eq(ratingPeriods.status, 'draft')))
-      .returning();
-    if (!published) {
-      const [existing] = await db.select().from(ratingPeriods).where(eq(ratingPeriods.id, periodId)).limit(1);
-      if (!existing) throw notFound('Rating period not found');
-      throw conflict(`Only draft periods can be published (this one is ${existing.status})`);
-    }
-    await audit(db, {
-      actor,
-      action: 'ratings.publish',
-      entity: 'rating_period',
-      entityId: periodId,
-      diff: { label: published.label },
+    return db.transaction(async (tx) => {
+      await lockDraft(tx, periodId, 'published');
+      const now = new Date();
+      const [published] = await tx
+        .update(ratingPeriods)
+        .set({ status: 'published', publishedAt: now, updatedAt: now })
+        .where(eq(ratingPeriods.id, periodId))
+        .returning();
+      await audit(tx, {
+        actor,
+        action: 'ratings.publish',
+        entity: 'rating_period',
+        entityId: periodId,
+        diff: { label: published!.label },
+      });
+      return published!;
     });
-    return published;
+  }
+
+  /** Drafts only; published periods are history and stay. */
+  async function deleteDraft(periodId: string, actor: Actor): Promise<void> {
+    await db.transaction(async (tx) => {
+      const period = await lockDraft(tx, periodId, 'deleted');
+      await tx.delete(ratingPeriods).where(eq(ratingPeriods.id, periodId));
+      await audit(tx, {
+        actor,
+        action: 'ratings.delete',
+        entity: 'rating_period',
+        entityId: periodId,
+        diff: { label: period.label, sourceFilename: period.sourceFilename },
+      });
+    });
   }
 
   async function listPeriods(chamber: Chamber = 'house') {
     return db.select().from(ratingPeriods).where(eq(ratingPeriods.chamber, chamber)).orderBy(asc(ratingPeriods.createdAt));
   }
 
-  return { importRatingsCsv, publishPeriod, preview, listPeriods };
+  /** Newest first, with the number of rated districts in each. */
+  async function listPeriodsWithCounts(chamber: Chamber = 'house') {
+    return db
+      .select({ period: ratingPeriods, rowCount: count(ratings.distKey) })
+      .from(ratingPeriods)
+      .leftJoin(ratings, eq(ratings.periodId, ratingPeriods.id))
+      .where(eq(ratingPeriods.chamber, chamber))
+      .groupBy(ratingPeriods.id)
+      .orderBy(desc(ratingPeriods.createdAt));
+  }
+
+  async function getPeriod(periodId: string): Promise<RatingPeriod> {
+    const [period] = await db.select().from(ratingPeriods).where(eq(ratingPeriods.id, periodId)).limit(1);
+    if (!period) throw notFound('Rating period not found');
+    return period;
+  }
+
+  /** Rows in district order. */
+  async function periodRows(periodId: string) {
+    const rows = await db.select().from(ratings).where(eq(ratings.periodId, periodId));
+    return rows.sort((a, b) => compareDistKeys(a.distKey, b.distKey));
+  }
+
+  /** The period in the import CSV's column format (`AZ-05`, `WY-AL`, `-` for no adjustment). */
+  async function exportCsv(periodId: string): Promise<string> {
+    await getPeriod(periodId);
+    const decimal = (v: string | null) => (v == null ? '-' : Number(v).toFixed(4));
+    const signed = (v: string | null) => (v != null && Number(v) > 0 ? `+${decimal(v)}` : decimal(v));
+    const lines = (await periodRows(periodId)).map((r) =>
+      [
+        formatCsvDistrict(parseDistKey(r.distKey)!) ?? r.distKey,
+        r.roleLabel ?? '',
+        r.immigration ?? '',
+        r.economy ?? '',
+        r.social ?? '',
+        r.foreign ?? '',
+        decimal(r.aggregate),
+        signed(r.adjustment),
+        decimal(r.final),
+      ]
+        .map((cell) => csvCell(String(cell)))
+        .join(','),
+    );
+    return [CSV_HEADER, ...lines].join('\n') + '\n';
+  }
+
+  return {
+    importRatingsCsv,
+    publishPeriod,
+    deleteDraft,
+    preview,
+    listPeriods,
+    listPeriodsWithCounts,
+    getPeriod,
+    periodRows,
+    exportCsv,
+  };
 }
+
+const CSV_HEADER = 'District,Role,Immigration,Economy,Social,Foreign,Aggregate,Adjustment,Final';
+
+const csvCell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
 export type RatingsService = ReturnType<typeof createRatingsService>;

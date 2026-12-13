@@ -70,6 +70,26 @@ cd apps/jobs && func start
 Timer functions can be triggered on demand with
 `curl -X POST http://localhost:7071/admin/functions/heartbeat -H 'content-type: application/json' -d '{}'`.
 
+### Admin (optional)
+
+`/admin` signs in with the dev Entra apps (`afi-admin-spa-dev`, which allows `http://localhost:5173/admin/auth`).
+Your account needs a role on `afi-admin-api-dev`. Use the values printed by `infra/scripts/entra-admin-apps.sh dev`
+(also in `docs/phase-1/values.md`):
+
+```sh
+# apps/api/.env
+ENTRA_TENANT_ID=<tenant ID>
+ENTRA_ADMIN_API_CLIENT_ID=<API_CLIENT_ID>
+
+# apps/web/.env
+VITE_ENTRA_TENANT_ID=<tenant ID>
+VITE_ENTRA_ADMIN_SPA_CLIENT_ID=<SPA_CLIENT_ID>
+VITE_ENTRA_ADMIN_API_SCOPE=api://afi-admin-api-dev/access_as_admin
+```
+
+Without them the admin shows "not configured" and `/v1/admin/*` returns 503. API tests sign their own tokens, so they
+need none of this.
+
 ## Database changes
 
 The Drizzle schema lives in `packages/db/src/schema`; migrations are committed in `packages/db/migrations`.

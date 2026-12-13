@@ -92,6 +92,18 @@ of 30 everywhere and is not reliable).
 To use another region, open a support request with issue type "Service and subscription limits (quotas)".
 `Microsoft.Quota` was registered on the subscription during this investigation.
 
+## Admin Entra apps (step 6)
+
+Printed by `infra/scripts/entra-admin-apps.sh ENV`. Role IDs are fixed in the script and the same in both environments.
+
+| Item | dev | prod |
+|---|---|---|
+| `afi-admin-api-{env}` client ID (`API_CLIENT_ID`) | _pending_ | _pending_ |
+| `afi-admin-spa-{env}` client ID (`SPA_CLIENT_ID`) | _pending_ | _pending_ |
+| API scope | `api://afi-admin-api-dev/access_as_admin` | `api://afi-admin-api-prod/access_as_admin` |
+| Role IDs | Admin `aaff51bb-d149-4a02-b4ea-35c826e0a622`, Editor `bba6fe07-f9c1-4020-8e54-742036e4476f`, Mailer `7ef57d52-5a9f-4185-bcf3-b9eb23631f04` | same |
+| Role assignments | _pending_ | _pending_ |
+
 ## Domain
 
 - Registrar: GoDaddy.com, LLC. Created 2026-01-10. Registration expires 2027-01-10; auto-renew is on.

@@ -1,0 +1,159 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { MsalProvider, useIsAuthenticated, useMsal } from '@azure/msal-react';
+import { InteractionStatus, NavigationClient } from '@azure/msal-browser';
+import { msalInstance, signIn, signOut } from './auth';
+import { adminApi } from './adminApi';
+import { AdminContext, hasRole } from './hooks';
+import { ToastProvider } from './components/Toast';
+import AdminLayout from './AdminLayout';
+import Dashboard from './pages/Dashboard';
+import EndorsementsList from './pages/EndorsementsList';
+import EndorsementEdit from './pages/EndorsementEdit';
+import RatingsList from './pages/RatingsList';
+import RatingsImport from './pages/RatingsImport';
+import RatingsPeriod from './pages/RatingsPeriod';
+import AuditLog from './pages/AuditLog';
+import './admin.css';
+
+/** Lets MSAL return to the page that started sign-in through the router instead of a full reload. */
+class RouterNavigationClient extends NavigationClient {
+  constructor(navigate) {
+    super();
+    this.navigate = navigate;
+  }
+
+  async navigateInternal(url, options) {
+    const { pathname, search, hash } = new URL(url);
+    this.navigate(`${pathname}${search}${hash}`, { replace: options.noHistory });
+    return false;
+  }
+}
+
+function Screen({ title, children }) {
+  return (
+    <div className="adm-screen">
+      <div className="adm-screen-card">
+        <p className="adm-eyebrow">America First Index</p>
+        <h1>{title}</h1>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function RequireRole({ admin, roles, children }) {
+  return hasRole(admin, ...roles) ? children : <Navigate to="/admin" replace />;
+}
+
+function SignedInAdmin() {
+  const [state, setState] = useState({ admin: null, error: null });
+
+  useEffect(() => {
+    adminApi('/me').then(
+      (admin) => setState({ admin, error: null }),
+      (error) => setState({ admin: null, error }),
+    );
+  }, []);
+
+  const { admin, error } = state;
+  if (error) {
+    return (
+      <Screen title="Couldn't load your account">
+        <p>{error.message}</p>
+        <div className="adm-actions">
+          <button type="button" className="adm-btn" onClick={() => window.location.reload()}>Try again</button>
+          <button type="button" className="adm-btn" onClick={signOut}>Sign out</button>
+        </div>
+      </Screen>
+    );
+  }
+  if (!admin) return <Screen title="Loading…" />;
+  if (admin.roles.length === 0) {
+    return (
+      <Screen title="You don't have access">
+        <p>
+          You&rsquo;re signed in as <strong>{admin.email ?? admin.name ?? admin.id}</strong>, but this account has no admin
+          role. Ask an administrator to assign you the Admin, Editor, or Mailer role.
+        </p>
+        <div className="adm-actions">
+          <button type="button" className="adm-btn" onClick={signOut}>Sign out</button>
+        </div>
+      </Screen>
+    );
+  }
+
+  const editor = ['Editor'];
+  return (
+    <AdminContext.Provider value={admin}>
+      <ToastProvider>
+        <Routes>
+          <Route element={<AdminLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="endorsements" element={<RequireRole admin={admin} roles={editor}><EndorsementsList /></RequireRole>} />
+            <Route path="endorsements/new" element={<RequireRole admin={admin} roles={editor}><EndorsementEdit /></RequireRole>} />
+            <Route path="endorsements/:id" element={<RequireRole admin={admin} roles={editor}><EndorsementEdit /></RequireRole>} />
+            <Route path="ratings" element={<RequireRole admin={admin} roles={editor}><RatingsList /></RequireRole>} />
+            <Route path="ratings/import" element={<RequireRole admin={admin} roles={editor}><RatingsImport /></RequireRole>} />
+            <Route path="ratings/:id" element={<RequireRole admin={admin} roles={editor}><RatingsPeriod /></RequireRole>} />
+            <Route path="audit" element={<RequireRole admin={admin} roles={['Admin']}><AuditLog /></RequireRole>} />
+            <Route path="auth" element={<Navigate to="/admin" replace />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
+          </Route>
+        </Routes>
+      </ToastProvider>
+    </AdminContext.Provider>
+  );
+}
+
+function Gate() {
+  const { inProgress } = useMsal();
+  const isAuthenticated = useIsAuthenticated();
+
+  if (inProgress !== InteractionStatus.None) return <Screen title="Signing in…" />;
+  if (!isAuthenticated) {
+    return (
+      <Screen title="Admin sign-in">
+        <p>Sign in with your organization&rsquo;s Microsoft account to manage the site.</p>
+        <div className="adm-actions">
+          <button type="button" className="adm-btn adm-btn-primary" onClick={() => signIn()}>Sign in with Microsoft</button>
+        </div>
+      </Screen>
+    );
+  }
+  return <SignedInAdmin />;
+}
+
+export default function AdminApp() {
+  const navigate = useNavigate();
+  useMemo(() => msalInstance?.setNavigationClient(new RouterNavigationClient(navigate)), [navigate]);
+
+  useEffect(() => {
+    const robots = Object.assign(document.createElement('meta'), { name: 'robots', content: 'noindex, nofollow' });
+    document.head.appendChild(robots);
+    const title = document.title;
+    document.title = 'Admin – America First Index';
+    return () => {
+      robots.remove();
+      document.title = title;
+    };
+  }, []);
+
+  if (!msalInstance) {
+    return (
+      <Screen title="Admin sign-in isn't configured">
+        <p>
+          This build has no Entra ID settings. Set <code>VITE_ENTRA_TENANT_ID</code>,{' '}
+          <code>VITE_ENTRA_ADMIN_SPA_CLIENT_ID</code>, and <code>VITE_ENTRA_ADMIN_API_SCOPE</code> (see{' '}
+          <code>docs/phase-1/LOCAL_DEV.md</code>).
+        </p>
+      </Screen>
+    );
+  }
+
+  return (
+    <MsalProvider instance={msalInstance}>
+      <Gate />
+    </MsalProvider>
+  );
+}
