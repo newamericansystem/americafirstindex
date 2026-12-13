@@ -37,13 +37,13 @@ Role meaning:
       (`POST /oauth2PermissionGrants` for the SPA's service principal → API's service principal, scope `access_as_admin`,
       `consentType: AllPrincipals`). Generate stable GUIDs for roles/scopes once and keep them in the script.
 - [x] The script prints `SPA_CLIENT_ID`, `API_CLIENT_ID`, and the role IDs.
-- [ ] **HUMAN** (requires Application Administrator or Cloud Application Administrator): run the script for
+- [x] **HUMAN** (requires Application Administrator or Cloud Application Administrator): run the script for
       `dev` and `prod`; then assign roles to staff: Enterprise applications → `afi-admin-api-{env}` → Users and groups →
       Add assignment (or `az rest POST /servicePrincipals/{apiSpId}/appRoleAssignedTo`). Use a security group per role
       if the tenant has Entra ID P1; otherwise assign users directly.
-- [ ] Record client IDs in `values.md`. Set the API app settings `ENTRA_TENANT_ID` and `ENTRA_ADMIN_API_CLIENT_ID`
+- [x] Record client IDs in `values.md`. Set the API app settings `ENTRA_TENANT_ID` and `ENTRA_ADMIN_API_CLIENT_ID`
       via Bicep parameters (add them to `main.bicep` and both `.bicepparam` files) and redeploy infra.
-- [ ] Web build env (non-secret, per environment, add to `deploy.yml`/`preview.yml`):
+- [x] Web build env (non-secret, per environment, add to `deploy.yml`/`preview.yml`):
       `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_ADMIN_SPA_CLIENT_ID`, `VITE_ENTRA_ADMIN_API_SCOPE=api://afi-admin-api-{env}/access_as_admin`.
 
 ## Part B — API admin authentication
