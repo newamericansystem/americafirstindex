@@ -59,6 +59,7 @@ resource app 'Microsoft.Web/sites@2024-11-01' = {
         { name: 'ALLOWED_ORIGINS', value: allowedOrigins }
         { name: 'DATABASE_URL', value: kvRef(keyVaultUri, 'database-url') }
         { name: 'SESSION_SECRET', value: kvRef(keyVaultUri, 'session-secret') }
+        { name: 'LOCATION_TOKEN_SECRET', value: kvRef(keyVaultUri, 'location-token-secret') }
         { name: 'CONGRESS_API_KEY', value: kvRef(keyVaultUri, 'congress-api-key') }
         { name: 'AZURE_MAPS_KEY', value: kvRef(keyVaultUri, 'azure-maps-key') }
         { name: 'ACS_CONNECTION_STRING', value: kvRef(keyVaultUri, 'acs-connection-string') }

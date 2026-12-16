@@ -8,3 +8,4 @@ dist
 !.env.example
 apps/web/dist-*
 apps/jobs/local.settings.json
+data/raw/

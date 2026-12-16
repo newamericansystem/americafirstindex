@@ -1,0 +1,48 @@
+.loc-prompt{
+  max-width:640px;
+  margin:0 auto 1.5rem;
+  padding:1rem 1.25rem;
+  border:1px solid var(--gold-rule);
+  border-radius:6px;
+  color:var(--text-soft);
+  text-align:center;
+}
+.loc-prompt label{
+  display:flex;flex-direction:column;gap:.3rem;
+  font-weight:700;font-size:.6rem;letter-spacing:3px;text-transform:uppercase;color:var(--text-dim);
+  text-align:left;
+}
+.loc-prompt input{
+  font:inherit;font-size:1rem;letter-spacing:normal;text-transform:none;
+  padding:.5rem .6rem;border:1px solid var(--gold-rule);border-radius:4px;
+  background:transparent;color:var(--gold-white);
+}
+.loc-prompt button[type="submit"],
+.loc-actions button:not(.loc-link),
+.loc-candidates button{
+  font-weight:700;font-size:.7rem;letter-spacing:2px;text-transform:uppercase;
+  padding:.6rem 1rem;border:0;border-radius:4px;cursor:pointer;
+  background:var(--gold);color:var(--bg);
+}
+.loc-prompt button:disabled{opacity:.6;cursor:default}
+.loc-prompt button[type="submit"]:hover:not(:disabled),
+.loc-candidates button:hover:not(:disabled){background:var(--gold-hot)}
+.loc-zip{display:flex;gap:.75rem;align-items:flex-end;justify-content:center;flex-wrap:wrap}
+.loc-zip input{width:8rem}
+.loc-link{
+  background:none;border:0;padding:0;margin-top:.75rem;cursor:pointer;
+  color:var(--gold);text-decoration:underline;font:inherit;font-size:.9rem;
+}
+.loc-link:hover{color:var(--gold-hot)}
+.loc-summary{margin:0;color:var(--gold-white)}
+.loc-summary .loc-link{margin:0 0 0 .5rem}
+.loc-candidates ul{list-style:none;padding:0;margin:.5rem 0 0;display:flex;flex-direction:column;gap:.5rem}
+.loc-address{display:flex;flex-direction:column;gap:.75rem;margin-top:1rem}
+.loc-address-row{display:flex;gap:.75rem;flex-wrap:wrap}
+.loc-address-row label:first-child{flex:1}
+.loc-note{font-size:.8rem;color:var(--text-dim);margin:0}
+.loc-error{color:#e8503e;margin:.75rem 0 0}
+.loc-notice{color:var(--gold);margin:0 0 .75rem}
+.loc-confirm{margin:0 0 .75rem}
+.loc-actions{display:flex;gap:1rem;justify-content:center;align-items:center}
+.loc-actions .loc-link{margin:0}

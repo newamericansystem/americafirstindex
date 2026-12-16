@@ -40,6 +40,19 @@ npm run seed:legacy -w @afi/api
 Endorsement photos and archived CSVs go to Azurite; the API creates the `media` (public) and `uploads`
 (private) containers on first use.
 
+Load district boundaries for a couple of states (once per database reset). The first run downloads about 1 GB
+into `data/raw/` (gitignored, cached by file name) and builds the tippecanoe Docker image (about 15 minutes, once):
+
+```sh
+npm run boundaries -- load-all --states TX,WY && npm run boundaries -- build-zips --states TX,WY && npm run boundaries -- publish-tiles
+```
+
+`state` and `county` are always loaded nationwide; the other types only for the listed states. Zip and address
+lookups (`/v1/lookup`) then work for those states; turn on the `myDistrict` feature flag to see the zip prompt above
+the map. For a local street basemap, extract a small area (a few hundred MB):
+`npm run boundaries -- publish-basemap --bbox -98.1,30.1,-97.5,30.5`. Without `AZURE_MAPS_KEY`, address lookups use
+the Census Geocoder only. See `docs/runbooks/boundaries.md` for the full tool reference.
+
 ## Run
 
 ```sh
@@ -110,7 +123,8 @@ Deploys run the same migrations automatically, under a Postgres advisory lock, b
 npm test
 ```
 
-API and `@afi/congress` tests start a throwaway PostGIS container. To use an existing database instead, set
+API, `@afi/congress` and `@afi/boundaries` tests start a throwaway PostGIS container. The boundaries
+`publish-tiles` test runs only when the `afi-tippecanoe:2.79.0` image exists locally (always in CI). To use an existing database instead, set
 `TEST_DATABASE_URL` (CI does this with a service container). Tests apply migrations to it. API tests also
 start an Azurite container for the media service (or use `TEST_AZURITE_CONNECTION_STRING`).
 

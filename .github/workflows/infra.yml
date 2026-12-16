@@ -68,23 +68,25 @@ jobs:
           az deployment group create -g "$AZURE_RG" --name "infra-${{ github.run_number }}" \
             --parameters "infra/env/${ENV_NAME}.bicepparam" -o none
 
-      - name: Ensure session-secret
+      - name: Ensure generated secrets
         if: github.event_name == 'workflow_dispatch'
         run: |
           KV=$(az keyvault list -g "$AZURE_RG" --query "[0].name" -o tsv)
-          # Retry while a freshly created Key Vault role assignment propagates.
-          for attempt in 1 2 3 4 5 6; do
-            if az keyvault secret show --vault-name "$KV" -n session-secret -o none 2>/dev/null; then
-              echo "session-secret exists"; exit 0
-            fi
-            if az keyvault secret set --vault-name "$KV" -n session-secret \
-                 --value "$(openssl rand -base64 48)" -o none 2>/dev/null; then
-              echo "session-secret created"; exit 0
-            fi
-            echo "Key Vault not writable yet (attempt $attempt); waiting"
-            sleep 30
+          for secret in session-secret location-token-secret; do
+            # Retry while a freshly created Key Vault role assignment propagates.
+            for attempt in 1 2 3 4 5 6 7; do
+              if [ "$attempt" = 7 ]; then echo "Key Vault never became writable"; exit 1; fi
+              if az keyvault secret show --vault-name "$KV" -n "$secret" -o none 2>/dev/null; then
+                echo "$secret exists"; break
+              fi
+              if az keyvault secret set --vault-name "$KV" -n "$secret" \
+                   --value "$(openssl rand -base64 48)" -o none 2>/dev/null; then
+                echo "$secret created"; break
+              fi
+              echo "Key Vault not writable yet (attempt $attempt); waiting"
+              sleep 30
+            done
           done
-          exit 1
 
       - name: Deployment outputs
         if: github.event_name == 'workflow_dispatch'

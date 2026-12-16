@@ -13,7 +13,8 @@ const Env = z.object({
   PUBLIC_WEB_ORIGIN: z.string().url(),
   ALLOWED_ORIGINS: z.string().default(''), // comma-separated; supports one leading-wildcard host pattern
   CONGRESS_API_KEY: optional(z.string()), // required in dev/prod (refined below)
-  AZURE_MAPS_KEY: optional(z.string()), // required from step 7
+  AZURE_MAPS_KEY: optional(z.string()), // without it, address lookups use the Census Geocoder only
+  LOCATION_TOKEN_SECRET: optional(z.string().min(32)), // dev/prod: without it, location tokens are disabled
   ACS_CONNECTION_STRING: optional(z.string()), // required from step 10 in dev/prod
   MAIL_FROM: optional(z.string()),
   SMTP_URL: optional(z.string().url()), // local only (Mailpit)

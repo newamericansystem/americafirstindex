@@ -21,11 +21,13 @@ step. Step 9 replaces it with the MapLibre map and deletes the legacy pipeline.
 - `.github/workflows/ops.yml` from step 5 (this step adds tasks to it).
 - Docker available locally (tippecanoe and the `pmtiles` CLI run from containers), with at least 6 GB of memory
   assigned and about 20 GB of free disk for downloads in `data/raw/`.
-- **HUMAN**, before loading prod (Part A): confirm the list of states whose congressional or legislative maps are
-  newer than the TIGER vintage, with official source URLs; and decide the Texas precinct fallback if no current
-  statewide file exists. The agent researches both and presents them for confirmation.
-- **HUMAN**, before Part G: five addresses with known correct districts (at least two in Texas). Public buildings
-  (courthouses, city halls) work well and avoid using anyone's home address.
+- ~~**HUMAN**: confirm the states whose maps are newer than the TIGER vintage~~ Done: none for 2026 (Part A).
+- **HUMAN**, before loading prod (Part A): review the agent's state-by-state precinct survey and confirm which
+  current statewide files to load; decide the Texas fallback if Texas has no current statewide file.
+- **HUMAN**, before Part G: two or three Texas addresses with districts and precinct checked by hand in official tools
+  ([Who Represents Me](https://wrm.capitol.texas.gov/), the county's precinct lookup). Public buildings
+  (courthouses, city halls) work well and avoid using anyone's home address. Every other state is checked
+  automatically (Part G).
 
 No new Azure resources or roles are needed: tiles go into the existing public `media` container, whose CORS rule already
 allows `GET`/`HEAD` with all headers (PMTiles uses HTTP range requests) from `https://<DOMAIN>` and
@@ -48,8 +50,8 @@ allows `GET`/`HEAD` with all headers (PMTiles uses HTTP range requests) from `ht
 4. **Privacy.** Never store or log street addresses or coordinates. Store only zip, resolved boundary keys, and lookup
    precision. The browser stores the same, never the address or coordinates.
 5. **Precinct data has limits.** Census/DRA 2020 VTDs approximate 2020 precincts; many counties have redrawn
-   precincts since. They are a nationwide baseline only. Texas uses current precincts from a state source. The UI
-   labels precinct data with its vintage (step 9).
+   precincts since. They are a nationwide baseline only. Every state with a usable current statewide precinct file
+   (Part A survey) uses it instead; Texas is required. The UI labels precinct data with its vintage (step 9).
 
 ## Part A — Source manifest (`data/boundaries/sources.json`)
 
@@ -82,15 +84,33 @@ allows `GET`/`HEAD` with all headers (PMTiles uses HTTP range requests) from `ht
 - [ ] Fill in real values. List each TIGER directory to find the newest year and the newest congressional file
       (`cdNNN`). Compare per-state congressional district counts against the 435-seat apportionment.
 - [ ] **Mid-decade maps.** For every state whose congressional or legislative map changed after the TIGER vintage,
-      add an official-state entry and list the state in the TIGER entry's `exceptStates`. **HUMAN** confirms the list
-      of states and the source URLs before loading prod.
+      add an official-state entry and list the state in the TIGER entry's `exceptStates`. **HUMAN** confirmed
+      (Dec 16, 2026) that no such state exists for the 2026 cycle:
+  - 2026 TIGER/Line (released Oct 14, 2026) `cd120` contains the 2026-cycle congressional maps for all nine states
+    that redrew (AL, CA, FL, LA, NC, OH, TN, TX, UT), and the 2026 `sldu`/`sldl` files contain the new legislative
+    plans (MI, MN, MS upper; MN, MS lower). Sources: Census RDO pages for the
+    [120th Congress](https://www.census.gov/programs-surveys/decennial-census/about/rdo/congressional-districts.120th_Congress.html)
+    and [2026 state legislative districts](https://www.census.gov/programs-surveys/decennial-census/about/rdo/state-legislative-district.2026.html).
+  - Missouri: Census regenerated the `cd120` shapefiles on Nov 10, 2026 to restore the 2022 map after the Supreme
+    Court blocked the 2025 map. Use a download made on or after that date; the pinned checksum must come from it.
+  - Court rulings that left the prior map in place for 2026 (no action needed; TIGER already reflects them):
+    Virginia U.S. House (2021 map), Alabama State Senate (2021 map), Georgia (2023 remedial maps used in 2026).
+  - Watch list for reloads after 2026: Louisiana District 2 (*Callais v. Landry*, W.D. La., still open), Maryland
+    (Question 3 passed Nov 3, 2026; no map yet), Georgia (2021 plans return after 2026 absent a new injunction).
 - [ ] **DRA VTDs.** Pin release `v07` (the newest release with polygons; `v08` has only adjacency graphs) and a
       commit SHA. Confirm the download URL works for the zips (they may be Git LFS objects served from
       `media.githubusercontent.com`). Drop the `datasets` property (election results and demographics) on load: it
       halves the size, and the site does not publish precinct-level partisan data.
-- [ ] **Texas precincts.** Find the Texas Legislative Council's current VTD release (Capitol Data Portal,
-      `data.capitol.texas.gov`), confirm its license or terms of use, and record them. If no current statewide file is
-      available, **HUMAN** decides between county files and the DRA 2020 baseline for Texas.
+- [ ] **Current precincts, every state.** Survey all 50 states and DC for a current statewide precinct file (state
+      legislative council, secretary of state, or state GIS office; county-only sources do not qualify). Record the
+      result in `data/boundaries/precinct-survey.md`, one row per state: source and URL (or "none found"), vintage,
+      format, license or terms of use, and decision (`load` or `2020 baseline`). Load a state's file only if it is
+      statewide, newer than 2020, covers every county, and its terms allow public display and derived tiles. Each
+      loaded state gets a `<st>-vtd-current` entry and is added to `dra-vtd-v07.exceptStates`. **HUMAN** confirms the
+      survey before prod is loaded.
+- [ ] **Texas precincts.** Start the survey with the Texas Legislative Council's current VTD release (Capitol Data
+      Portal, `data.capitol.texas.gov`). If no current statewide file is available, **HUMAN** decides between county
+      files and the DRA 2020 baseline for Texas.
 - [ ] Record licenses: Census files are public domain; DRA files are CC BY-SA 4.0 with a no-sale clause, so published
       derivatives (the boundary tiles) carry attribution and the same license (Part E).
 - [ ] Add `data/raw/` to `.gitignore`.
@@ -258,7 +278,7 @@ summary (name, party, bioguideId, final rating) by joining `members` and the cur
 4. Upsert public site setting `map.tiles` =
    `{ "url": "...", "version": "<boundaries.version>", "layers": { "cd": 435, ... }, "attribution": "...", "publishedAt": "..." }`.
    The attribution string credits the U.S. Census Bureau and, because VTDs are included,
-   "Precincts: Dave's Redistricting (dra2020/vtd_data), CC BY-SA 4.0" plus the Texas source.
+   "Precincts: Dave's Redistricting (dra2020/vtd_data), CC BY-SA 4.0" plus each loaded state precinct source.
 5. Locally (Azurite connection string detected), also set a blob-service CORS rule allowing `GET`/`HEAD` with `Range`
    from `http://localhost:5173`.
 6. Print URL, size, per-layer feature counts, the largest tile size per layer, and whether the content changed.
@@ -335,16 +355,23 @@ Data verification after loading dev and prod (`ops.yml` → `boundaries-verify`)
       31 / 150; Nebraska 49 / 0); `county` ≈ 3,200 (TIGER count including equivalents); `vtd` ≈ 175,000 with no state at zero.
 - [ ] `zip_codes` ≈ 33,000; ≥ 85% of zips have a CD share ≥ 0.98.
 - [ ] Every published tile layer's feature count equals its `boundaries` count.
-- [ ] Manual: look up 5 known addresses (ask the human for addresses of offices they know, at least 2 in Texas) and
-      confirm every level including precinct.
+- [ ] **Every state, automated** (part of `boundaries-verify`). `data/boundaries/check-points.json` lists one public
+      building per state and DC (the state capitol; add a second for states with many House districts), as
+      `{ state, name, lon, lat }`, coordinates only, no addresses. For each point, compare `lookupByPoint` with the Open
+      States location lookup (`GET https://v3.openstates.org/people.geo?lat=&lng=`, key `openstates-api-key`) and
+      fail on any `cd`, `sldu`, or `sldl` mismatch. Confirm first whether `people.geo` returns U.S. House members; if
+      not, check `cd` against the House member's `dist_key` from step 4 data. Stay within the key's rate limit. Open
+      States also builds on Census boundaries, so this mainly catches loading and code-mapping errors rather than
+      independently validating the Census lines.
+- [ ] Manual: look up the human's 2–3 hand-checked Texas addresses and confirm every level including precinct.
 - [ ] Manual: open `boundaries.pmtiles` in the PMTiles viewer (`https://pmtiles.io`, with the blob URL) and spot-check
       LA-6, TX-23, a New Hampshire state house district, and Travis County precincts at zoom 12.
 
 ## Part H — Runbook: updating boundaries
 
 Write `docs/runbooks/boundaries.md` containing:
-1. Edit `data/boundaries/sources.json` (new TIGER year, a state's official file after redistricting, or a newer Texas
-   precinct release), run `load --type <type> [--state XX] --record-checksums` locally, and check the result with
+1. Edit `data/boundaries/sources.json` (new TIGER year, a state's official file after redistricting, or a newer state
+   precinct release; update `precinct-survey.md` to match), run `load --type <type> [--state XX] --record-checksums` locally, and check the result with
    `publish-tiles` against Azurite. Open a PR with the manifest diff and screenshots.
 2. After merge, run `ops.yml` against dev: `boundaries-load` for the changed type, then `build-zips` (unless only
    `vtd` changed — zips never resolve precincts), `boundaries-publish-tiles`, `boundaries-verify`. Check the dev map,
@@ -358,8 +385,9 @@ Write `docs/runbooks/boundaries.md` containing:
 
 ## Acceptance criteria
 
-- [ ] All six boundary types and the zip crosswalk are loaded in dev and prod from `sources.json`, with Texas precincts
-      from the current state source.
+- [ ] All six boundary types and the zip crosswalk are loaded in dev and prod from `sources.json`, with current
+      precincts for Texas and every other state the confirmed survey marks `load`.
+- [ ] The automated per-state check passes for every state and DC.
 - [ ] `POST /v1/lookup` resolves by zip (with ambiguity handling), address (Azure Maps, Census fallback), and device location.
 - [ ] `boundaries.pmtiles` and the U.S. basemap are published to Blob Storage and announced in `map.tiles` and `map.basemap`.
 - [ ] `LocationPrompt` works above the legacy map in dev behind the `myDistrict` flag (flag stays off in prod).

@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "tools/*"
   ],
   "engines": {
     "node": ">=24"
@@ -12,6 +13,7 @@
     "dev": "docker compose up -d --wait && npm run db:migrate -w @afi/api && concurrently -n api,web -c cyan,yellow \"npm run dev -w @afi/api\" \"npm run dev -w @afi/web\"",
     "dev:web": "npm run dev -w @afi/web",
     "build:web": "npm run build -w @afi/web",
+    "boundaries": "tsx --env-file-if-exists=apps/api/.env tools/boundaries/src/cli.ts",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present"
