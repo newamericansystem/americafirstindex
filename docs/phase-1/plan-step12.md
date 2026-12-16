@@ -133,7 +133,7 @@ Create `docs/phase-2/BACKLOG.md` listing items deferred from Phase 1:
 private endpoints/VNet integration for Postgres, Key Vault, and storage; Entra authentication for Postgres; shared rate-limit store;
 zero-downtime API deploys (move prod to a `P0v3` plan with a staging slot and slot swaps);
 per-user feature flags / staff preview mode; Senate ratings content; map insets for Alaska and Hawaii; everything in
-`docs/parking-lot.md` not scheduled by then (current precinct files beyond Texas, state lobbying disclosure, local
+`docs/parking-lot.md` not scheduled by then (county-level precinct files for states without a statewide file, state lobbying disclosure, local
 ordinances); volunteer opportunities,
 events, and chapter pages (Phase 2 roadmap); bill action alerts; shareable rep cards; SMS (with TCPA review); server-side rendering
 for public pages if SEO requires it.

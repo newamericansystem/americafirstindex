@@ -116,7 +116,7 @@ If a human asks to change one of these, update this section first, then the affe
 | Queue | Azure Storage Queues on the jobs storage account |
 | Email | Azure Communication Services (ACS) Email; local dev uses Mailpit via an email transport abstraction |
 | Geocoding | Azure Maps Geocoding API (`2023-06-01`), Census Geocoder as fallback |
-| Boundary sources | Census TIGER/Line for state, congressional, state legislative, and county boundaries (state-official files where a mid-decade map is newer than TIGER); `dra2020/vtd_data` release `v07` (2020 VTDs) as the nationwide precinct baseline, replaced by current state files for priority states (Texas first). All listed in `data/boundaries/sources.json` |
+| Boundary sources | Census TIGER/Line for state, congressional, state legislative, and county boundaries (state-official files where a mid-decade map is newer than TIGER); `dra2020/vtd_data` release `v07` (2020 VTDs) as the nationwide precinct baseline, replaced by current statewide files wherever a usable one exists (Texas required; step 7 surveys every state). All listed in `data/boundaries/sources.json` |
 | Map rendering | MapLibre GL JS with PMTiles (`pmtiles` protocol) from Blob Storage; street basemap is a self-hosted Protomaps (OpenStreetMap) U.S. extract. No hosted map-tile vendor |
 | Volunteer auth | Passwordless magic links issued by our API; opaque session cookie. No third-party identity provider in Phase 1 |
 | Admin auth | Microsoft Entra ID (workforce tenant) app registration with app roles; admin SPA uses MSAL; API validates JWTs with `jose` |

@@ -27,10 +27,11 @@ Recorded 2026-12-13 from inspecting `apps/web/geojson/`:
 `dra2020/vtd_data/2020_VTD` contains precincts (VTDs) only, not congressional or legislative districts, so district
 layers come from Census TIGER/Line instead.
 
-## Current precinct boundaries beyond Texas
+## Current precinct boundaries from county files
 
-The DRA 2020 VTDs are a baseline; many counties have redrawn precincts since. Add current state or county precinct
-files (as `sources.json` entries) for each state the organization prioritizes after Texas.
+**Partly scheduled:** step 7 surveys every state and loads current statewide precinct files where usable
+(`data/boundaries/precinct-survey.md`). States without one stay on the DRA 2020 baseline; adding county-level files
+for priority states remains unscheduled.
 
 ## State lobbying disclosure
 

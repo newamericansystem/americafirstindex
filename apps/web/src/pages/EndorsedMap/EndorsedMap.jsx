@@ -8,6 +8,8 @@ import {
   finalColorBucket,
 } from '../../data/congress';
 import { loadEndorsements } from '../../data/endorsements';
+import { useConfig } from '../../lib/config';
+import LocationPrompt from '../../components/LocationPrompt';
 import logoSrc from '../../assets/logo.jpg';
 import CandidateCarousel from './CandidateCarousel';
 import CandidateView from './CandidateView';
@@ -145,6 +147,8 @@ export default function EndorsedMap() {
   const targetCamRef   = useRef({ x: 0, y: 0, zoom: 1 });
   const selectedKeyRef = useRef(null);
   const zoomFnRef      = useRef(null);
+  const pendingZoomRef = useRef(null);                   // district to zoom to once the map is ready
+  const { isEnabled, settings } = useConfig();
   const endorsedByKey  = useRef(new Map());              // distKey → endorsed card
 
   // Load geo, house ratings, and endorsements on mount. Missing ratings or endorsements
@@ -292,6 +296,10 @@ export default function EndorsedMap() {
         markDirty();
       }
     };
+    if (pendingZoomRef.current) {
+      zoomFnRef.current(pendingZoomRef.current);
+      pendingZoomRef.current = null;
+    }
 
     function resetView() {
       targetCam.x = 0; targetCam.y = 0; targetCam.zoom = 1;
@@ -669,6 +677,13 @@ export default function EndorsedMap() {
     }
   }
 
+  function handleLocation(location) {
+    const cdKey = location.keys.cd;
+    if (!cdKey) return;
+    if (zoomFnRef.current) zoomFnRef.current(cdKey);
+    else pendingZoomRef.current = cdKey;
+  }
+
   function closeOverlay() {
     setActiveCard(null);
     setEndorsedView(null);
@@ -698,6 +713,10 @@ export default function EndorsedMap() {
             to see the current representative.
           </p>
         </section>
+
+        {isEnabled('myDistrict') && (
+          <LocationPrompt version={settings['boundaries.version']} onResolved={handleLocation} />
+        )}
 
         <div className="map-wrap">
           <CandidateCarousel

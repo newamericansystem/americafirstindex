@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { STATE_NAMES } from '@afi/shared';
 import { EndorsementCreate, OFFICE_LEVELS, RACE_STATUSES } from '@afi/shared/schemas';
 import { api } from '../../lib/api';
-import { loadGeo } from '../../data/loadGeo';
 import EndorsedView from '../../pages/EndorsedMap/EndorsedView';
 import CandidateView from '../../pages/EndorsedMap/CandidateView';
 import '../../pages/EndorsedMap/EndorsedMap.css';
@@ -117,10 +116,10 @@ const uiStatus = (s) => (s === 'active' ? 'active' : s === 'won_primary' || s ==
 function useMapDistricts() {
   const [byState, setByState] = useState(null);
   useEffect(() => {
-    loadGeo()
-      .then((geo) => {
+    api('/v1/boundaries?type=cd')
+      .then(({ boundaries }) => {
         const map = {};
-        for (const f of geo.features) (map[f.properties.state] ??= []).push(Number(f.properties.NAME));
+        for (const b of boundaries) (map[b.state] ??= []).push(Number(b.code));
         for (const list of Object.values(map)) list.sort((a, b) => a - b);
         setByState(map);
       })

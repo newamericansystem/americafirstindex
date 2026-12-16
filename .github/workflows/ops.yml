@@ -16,7 +16,22 @@ on:
         type: choice
         options:
           - seed-legacy
+          - boundaries-load-all
+          - boundaries-load
+          - boundaries-build-zips
+          - boundaries-publish-tiles
+          - boundaries-publish-basemap
+          - boundaries-verify
         required: true
+      type:
+        description: Boundary type (boundaries-load only)
+        type: choice
+        options: [state, cd, sldu, sldl, county, vtd]
+        default: vtd
+      state:
+        description: Two-letter state (boundaries-load only; blank = every state)
+        type: string
+        required: false
 
 permissions:
   id-token: write
@@ -29,6 +44,8 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
+    # A full boundaries load (downloads, ~180k precincts over the network, zips, tiles) takes well over an hour.
+    timeout-minutes: 180
     environment: ${{ inputs.environment }}
     env:
       AZURE_RG: ${{ vars.AZURE_RG }}
@@ -42,6 +59,30 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # Source files are pinned by checksum, so a cache keyed on the manifest is always safe to reuse.
+      - name: Cache boundary sources
+        if: startsWith(inputs.task, 'boundaries-')
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: boundaries-raw-${{ hashFiles('data/boundaries/sources.json') }}
+          restore-keys: boundaries-raw-
+
+      - name: Set up Docker Buildx
+        if: inputs.task == 'boundaries-load-all' || inputs.task == 'boundaries-publish-tiles'
+        uses: docker/setup-buildx-action@v3
+
+      # No published image exists for the pinned tippecanoe release; build it once and reuse the layer cache.
+      - name: Build tippecanoe image
+        if: inputs.task == 'boundaries-load-all' || inputs.task == 'boundaries-publish-tiles'
+        uses: docker/build-push-action@v6
+        with:
+          context: https://github.com/felt/tippecanoe.git#2.79.0
+          tags: afi-tippecanoe:2.79.0
+          load: true
+          cache-from: type=gha,scope=tippecanoe-2.79.0
+          cache-to: type=gha,mode=max,scope=tippecanoe-2.79.0
 
       - uses: azure/login@v2
         with:
@@ -68,13 +109,42 @@ jobs:
       - name: Run ${{ inputs.task }}
         env:
           TASK: ${{ inputs.task }}
+          BOUNDARY_TYPE: ${{ inputs.type }}
+          BOUNDARY_STATE: ${{ inputs.state }}
         run: |
           set -euo pipefail
           DATABASE_URL=$(az keyvault secret show --vault-name "$KEY_VAULT" -n database-url --query value -o tsv)
           echo "::add-mask::$DATABASE_URL"
           export DATABASE_URL
+          if [[ "$TASK" == boundaries-verify || "$TASK" == boundaries-load-all ]]; then
+            # Optional: verify skips the Open States comparison when the secret is absent.
+            OPENSTATES_API_KEY=$(az keyvault secret show --vault-name "$KEY_VAULT" -n openstates-api-key --query value -o tsv 2>/dev/null || true)
+            [ -n "$OPENSTATES_API_KEY" ] && echo "::add-mask::$OPENSTATES_API_KEY"
+            export OPENSTATES_API_KEY
+          fi
+          verify_flags=()
+          [ -z "${OPENSTATES_API_KEY:-}" ] && verify_flags+=(--skip-openstates)
+          b() { npm run -s boundaries -- "$@"; }
           case "$TASK" in
             seed-legacy) npm run seed:legacy -w @afi/api ;;
+            boundaries-load-all)
+              b load-all
+              b build-zips
+              b publish-tiles
+              b verify "${verify_flags[@]}"
+              ;;
+            boundaries-load)
+              if [ -n "$BOUNDARY_STATE" ]; then
+                [[ "$BOUNDARY_STATE" =~ ^[A-Za-z]{2}$ ]] || { echo "::error::state must be two letters"; exit 1; }
+                b load --type "$BOUNDARY_TYPE" --state "$BOUNDARY_STATE"
+              else
+                b load --type "$BOUNDARY_TYPE"
+              fi
+              ;;
+            boundaries-build-zips) b build-zips ;;
+            boundaries-publish-tiles) b publish-tiles ;;
+            boundaries-publish-basemap) b publish-basemap ;;
+            boundaries-verify) b verify "${verify_flags[@]}" ;;
             *) echo "::error::Unknown task $TASK"; exit 1 ;;
           esac
 

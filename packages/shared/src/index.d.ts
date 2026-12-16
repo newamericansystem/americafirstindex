@@ -46,3 +46,15 @@ export interface RatingsCsvResult {
 
 export declare function parseCsvLine(line: string): string[];
 export declare function parseRatingsCsv(text: string): RatingsCsvResult;
+
+export type BoundaryType = 'state' | 'cd' | 'sldu' | 'sldl' | 'county' | 'vtd';
+export type ZipBoundaryType = Exclude<BoundaryType, 'vtd'>;
+
+export declare const BOUNDARY_TYPES: readonly BoundaryType[];
+export declare const ZIP_BOUNDARY_TYPES: readonly ZipBoundaryType[];
+export declare const UNICAMERAL_STATES: readonly string[];
+
+export declare function boundaryLevel(type: BoundaryType, state: string): BoundaryType;
+export declare function normalizeCode(code: string | number): string;
+export declare function boundaryKey(type: BoundaryType, state: string, code: string | number, county?: string): string;
+export declare function countyGeoid(state: string, county: string | number | undefined): string;

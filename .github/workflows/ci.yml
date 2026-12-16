@@ -36,6 +36,17 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # The boundaries publish-tiles test runs tippecanoe; build the pinned release once and reuse the layer cache.
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: https://github.com/felt/tippecanoe.git#2.79.0
+          tags: afi-tippecanoe:2.79.0
+          load: true
+          cache-from: type=gha,scope=tippecanoe-2.79.0
+          cache-to: type=gha,mode=max,scope=tippecanoe-2.79.0
+
       - run: npm run lint --if-present
       - run: npm test
       - run: npm run build
