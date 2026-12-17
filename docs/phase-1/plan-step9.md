@@ -212,18 +212,18 @@ add `https://*.blob.core.windows.net` to `connect-src`, keep `img-src` as is.
 
 ## Part F — Remove the legacy map pipeline
 
-- [ ] Delete `apps/web/src/pages/EndorsedMap/EndorsedMap.jsx`'s canvas renderer (keep and move `CandidateView`,
+- [x] Delete `apps/web/src/pages/EndorsedMap/EndorsedMap.jsx`'s canvas renderer (keep and move `CandidateView`,
       `EndorsedView`, `CandidateCarousel` under `components/`), `apps/web/src/data/loadGeo.js`, `apps/web/public/geo.json`,
       `apps/web/scripts/simplify-geo.js`, the `predev`/`prebuild`/`simplify` scripts, the `simplify-js` dependency, and
       `apps/web/geojson/` (`git rm`; the boundaries now come from `data/boundaries/sources.json`).
-- [ ] Remove the `/geo.json` route header from `staticwebapp.config.json`.
-- [ ] Remove the parking-lot entries in `docs/parking-lot.md` that this step resolves.
+- [x] Remove the `/geo.json` route header from `staticwebapp.config.json`.
+- [x] Remove the parking-lot entries in `docs/parking-lot.md` that this step resolves.
 
 ## Verification
 
-- [ ] Tests: `/v1/my-district` for signed-in user, anonymous keys (valid, unknown key 400), user with no state legislator
+- [x] Tests: `/v1/my-district` for signed-in user, anonymous keys (valid, unknown key 400), user with no state legislator
       match, endorsement present/absent, senators always two (or one plus vacancy).
-- [ ] Component tests: personal mode adds no tiles source until Explore; Explore adds it; `/district/:key` opens the panel.
+- [x] Component tests: personal mode adds no tiles source until Explore; Explore adds it; `/district/:key` opens the panel.
 - [ ] Data checks in dev after the sync: ≥ 95% of `state_legislators` rows have a `boundaryKey` that exists in `boundaries`;
       the unmatched report is reviewed with the human and overrides committed.
 - [ ] Manual: five locations in different states (including an at-large state, Nebraska, New Hampshire, and two Texas

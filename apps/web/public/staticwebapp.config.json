@@ -5,7 +5,6 @@
   },
   "routes": [
     { "route": "/assets/*", "headers": { "cache-control": "public, max-age=31536000, immutable" } },
-    { "route": "/geo.json", "headers": { "cache-control": "public, max-age=604800" } },
     { "route": "/index.html", "headers": { "cache-control": "no-cache" } },
     { "route": "/admin/*", "headers": { "x-robots-tag": "noindex, nofollow", "cache-control": "no-store" } },
     { "route": "/auth/*", "headers": { "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer", "cache-control": "no-store" } },
@@ -16,7 +15,7 @@
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-frame-options": "DENY",
     "permissions-policy": "geolocation=(self), camera=(), microphone=()",
-    "content-security-policy-report-only": "default-src 'self'; img-src 'self' data: https://*.blob.core.windows.net https://www.congress.gov; connect-src 'self' https://api.americafirstindex.us https://*.azurewebsites.net https://login.microsoftonline.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+    "content-security-policy-report-only": "default-src 'self'; img-src 'self' data: https://*.blob.core.windows.net https://www.congress.gov; connect-src 'self' https://api.americafirstindex.us https://*.azurewebsites.net https://*.blob.core.windows.net https://login.microsoftonline.com; worker-src blob:; child-src blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
   },
   "mimeTypes": { ".json": "application/json", ".geojson": "application/json" }
 }

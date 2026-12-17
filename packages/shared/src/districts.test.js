@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   AT_LARGE_STATES,
@@ -91,15 +90,8 @@ describe('isHouseDistrict', () => {
     expect(isHouseDistrict('nope')).toBe(false);
   });
 
-  it('totals 435 seats and matches every district on the map', () => {
+  it('totals 435 seats', () => {
     expect(Object.values(HOUSE_SEATS).reduce((a, b) => a + b, 0)).toBe(435);
-    const geoDir = new URL('../../../apps/web/geojson/', import.meta.url);
-    for (const file of readdirSync(geoDir)) {
-      const { features } = JSON.parse(readFileSync(new URL(file, geoDir), 'utf8'));
-      const districts = features.map((f) => Number(f.properties.NAME)).sort((a, b) => a - b);
-      const state = Object.entries(STATE_NAMES).find(([, name]) => name.toLowerCase().replace(/ /g, '') === file.replace('.geojson', ''))?.[0];
-      expect(districts, file).toEqual(Array.from({ length: HOUSE_SEATS[state] }, (_, i) => i + 1));
-    }
   });
 });
 

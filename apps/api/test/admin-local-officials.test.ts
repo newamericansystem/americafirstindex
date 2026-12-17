@@ -21,7 +21,11 @@ beforeAll(async () => {
   app = await buildApp({ config: adminTestConfig(), logger: false, congressClient: null, adminJwks });
   editor = bearer(await adminToken());
 });
-afterAll(() => app.close());
+afterAll(async () => {
+  // Other files assert the exact public settings.
+  await app.db.execute(sql`DELETE FROM site_settings WHERE key = 'boundaries.version'`);
+  await app.close();
+});
 
 beforeEach(async () => {
   await app.db.execute(sql`TRUNCATE local_officials, audit_log`);

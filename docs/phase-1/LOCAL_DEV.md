@@ -48,10 +48,38 @@ npm run boundaries -- load-all --states TX,WY && npm run boundaries -- build-zip
 ```
 
 `state` and `county` are always loaded nationwide; the other types only for the listed states. Zip and address
-lookups (`/v1/lookup`) then work for those states; turn on the `myDistrict` feature flag to see the zip prompt above
-the map. For a local street basemap, extract a small area (a few hundred MB):
-`npm run boundaries -- publish-basemap --bbox -98.1,30.1,-97.5,30.5`. Without `AZURE_MAPS_KEY`, address lookups use
+lookups (`/v1/lookup`) then work for those states. For a local street basemap, extract a small area (a few hundred
+MB; write the bbox with `=` because it starts with a minus sign):
+`npm run boundaries -- publish-basemap --bbox=-98.1,30.1,-97.5,30.5`. Without `AZURE_MAPS_KEY`, address lookups use
 the Census Geocoder only. See `docs/runbooks/boundaries.md` for the full tool reference.
+
+### Landing page (`/`)
+
+Without `map.tiles` the map is a plain grey background and Explore says "District map data is not available yet";
+without `map.basemap` the personal view draws the visitor's outlines on the grey background. Both settings are
+written by `publish-tiles` and `publish-basemap` above.
+
+Turn on the `myDistrict` feature flag (and `signup` for the Join call to action) to get the location prompt and the
+personal view; with it off `/` is the national Explore map, like the legacy page. Enter a zip or street address,
+or open a deep link such as http://localhost:5173/district/TX-23 or `/district/TX-U-14`.
+
+State legislators come from Open States' bulk CSVs, which need no key (`OPENSTATES_API_KEY` is only a fallback for
+a state whose bulk file is missing). Sync the states you loaded, then check how the districts matched:
+
+```sh
+npm run build -w @afi/jobs && STATES=TX,WY npm run job -w @afi/jobs -- syncStateLegislators
+npm run boundaries -- sld-name-map --states TX,WY   # writes data/raw/sld-name-map-report.json
+```
+
+Districts that match neither by name nor by number go in `data/boundaries/sld-overrides.json`
+(`{ "NH-L-Rockingham 33": "NH-L-409" }`: the report's `overrideKey` → a boundary key from its `unclaimed` list). Senate ratings import
+from the admin's **Ratings → Chamber: U.S. Senate**; local officials are curated under **Local officials** (or CSV
+import) and appear once published. The "Know your local officials? Tell us" link shows only when the
+`contact.localOfficialsEmail` site setting is set.
+
+To run a second checkout beside another one, give its API its own `PORT` and point Vite at it:
+`API_PROXY_TARGET=http://localhost:4010 npm run dev -w @afi/web -- --port 5183` (and set `PUBLIC_WEB_ORIGIN` to
+that origin before publishing tiles, so Azurite allows its range requests).
 
 ## Volunteer accounts (sign-up and email)
 

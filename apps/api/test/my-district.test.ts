@@ -22,7 +22,11 @@ async function publishPeriod(chamber: 'house' | 'senate', label: string, publish
 beforeAll(async () => {
   app = await buildApp({ config: testConfig(), logger: false, congressClient: null });
 });
-afterAll(() => app.close());
+afterAll(async () => {
+  // Other files assert the exact public settings.
+  await app.db.execute(sql`DELETE FROM site_settings WHERE key = 'boundaries.version'`);
+  await app.close();
+});
 
 beforeEach(async () => {
   await app.db.execute(sql`TRUNCATE rating_periods, endorsements, state_legislators, local_officials, users CASCADE`);
@@ -136,6 +140,15 @@ describe('GET /v1/my-district (anonymous)', () => {
     const body = (await get('/v1/my-district?state=TX&cd=TX-1')).json();
     expect(body.federal.senate[0].rating).toMatchObject({ final: 0.4, bucket: 'red', periodLabel: '2026 Senate' });
     expect(body.federal.senate[1].rating).toBeNull();
+  });
+});
+
+describe('GET /v1/state-legislators', () => {
+  it('lists current legislators for a district key', async () => {
+    const res = await get('/v1/state-legislators?district=TX-L-1');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ district: 'TX-L-1', legislators: [{ name: 'Lower One', party: 'Democratic' }] });
+    expect((await get('/v1/state-legislators?district=TX-1')).statusCode).toBe(400);
   });
 });
 

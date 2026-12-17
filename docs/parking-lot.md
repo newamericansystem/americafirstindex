@@ -3,30 +3,6 @@
 Open items that are not yet scheduled into a step plan. When an item is scheduled, note the step here; delete the
 entry once that step is merged.
 
-## Map supports only U.S. House districts
-
-**Scheduled:** step 7 loads state, state senate, state house, county, and precinct boundaries; step 9 shows them in
-the personal view and as Explore-mode layers.
-
-The map renders congressional districts only. It needs layers (or a selector) for U.S. Senate (statewide),
-state senate, state house, county, and precinct.
-
-## Boundary files were sourced inconsistently
-
-**Scheduled:** step 7 replaces them with `data/boundaries/sources.json` (TIGER/Line for districts and counties, DRA
-`v07` for precincts) normalized into one schema; step 9 deletes `apps/web/geojson/`.
-
-Recorded 2026-12-13 from inspecting `apps/web/geojson/`:
-
-- 43 state files are Dave's Redistricting App (DRA) district exports: properties `id`, `NAME`, plus DRA
-  statistics (`TotalPop`, `PopDevPct`, `DemPct`, `RepPct`, `WhitePct`, ...).
-- The five at-large states (DE, ND, SD, VT, WY) have only `id` and `NAME`; they were produced differently.
-- Illinois carries extra styling properties (`text-color`, `text-size`).
-- Alaska and Hawaii are missing.
-
-`dra2020/vtd_data/2020_VTD` contains precincts (VTDs) only, not congressional or legislative districts, so district
-layers come from Census TIGER/Line instead.
-
 ## Current precinct boundaries from county files
 
 **Partly scheduled:** step 7 surveys every state and loads current statewide precinct files where usable

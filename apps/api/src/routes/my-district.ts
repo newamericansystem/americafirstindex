@@ -260,7 +260,21 @@ export async function buildMyDistrict(
   };
 }
 
+const LegislatorQuery = z.object({ district: z.string().regex(/^[A-Z]{2}-[UL]-[0-9A-Z][0-9A-Z -]{0,30}$/, 'a state legislative district key') });
+
 const myDistrict: FastifyPluginAsync = async (app) => {
+  /** Current legislators for one state legislative district (Explore map clicks). */
+  app.get('/v1/state-legislators', async (req, reply) => {
+    const { district } = LegislatorQuery.parse(req.query);
+    const rows = await app.db
+      .select()
+      .from(stateLegislators)
+      .where(and(eq(stateLegislators.isCurrent, true), eq(stateLegislators.boundaryKey, district)))
+      .orderBy(asc(stateLegislators.name));
+    reply.header('cache-control', 'public, max-age=3600');
+    return { district, legislators: rows.map(legislatorSummary) };
+  });
+
   app.get('/v1/my-district', async (req, reply) => {
     const user = req.user;
     if (user?.state) {

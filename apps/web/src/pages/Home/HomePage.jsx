@@ -1,0 +1,294 @@
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { UNICAMERAL_STATES } from '@afi/shared';
+import { api } from '../../lib/api';
+import { useConfig } from '../../lib/config';
+import { clearLocation, refreshSavedLocation } from '../../lib/location';
+import { useSession } from '../../lib/session';
+import { loadEndorsements } from '../../data/endorsements';
+import { loadHouseRatings } from '../../data/congress';
+import LocationPrompt from '../../components/LocationPrompt';
+import SiteHeader from '../../components/SiteHeader/SiteHeader';
+import CandidateCarousel from '../../components/districts/CandidateCarousel';
+import { useDistrictPanel } from '../../components/districts/useDistrictPanel';
+import { boundaryTypeOfKey } from '../../components/map/mapStyle';
+import {
+  BillsSection,
+  LocalOfficialsSection,
+  PrecinctSection,
+  RepresentativeSection,
+  SenatorsSection,
+  StateLegislatorsSection,
+  UpcomingElectionsSection,
+} from './sections';
+import './Home.css';
+
+// The map (MapLibre, ~250 kB gzipped) loads after the rest of the page.
+const AfiMap = lazy(() => import('../../components/map/AfiMap'));
+
+const LEVELS = ['cd', 'sldu', 'sldl', 'county', 'vtd'];
+
+/** `/v1/my-district` for a saved (anonymous) location. Signed-in visitors send no keys: the API uses theirs. */
+function myDistrictUrl(saved) {
+  if (!saved) return '/v1/my-district';
+  const q = new URLSearchParams({ state: saved.state });
+  for (const level of LEVELS) if (saved.keys?.[level]) q.set(level, saved.keys[level]);
+  if (saved.zip) q.set('zip', saved.zip);
+  if (saved.precision) q.set('precision', saved.precision);
+  return `/v1/my-district?${q}`;
+}
+
+function Hero({ hero }) {
+  const h = hero && typeof hero === 'object' ? hero : {};
+  return (
+    <section className="title-sec">
+      <p className="lbl">{h.label ?? 'Endorsed Candidates'}</p>
+      {h.title ? (
+        <h1>{h.title}</h1>
+      ) : (
+        <h1>Where We&rsquo;re <span style={{ color: '#F0D060' }}>Fighting</span></h1>
+      )}
+      <p>
+        {h.body ??
+          'Our endorsed candidates are running in congressional districts across America. We’re on the ground organizing, producing content, and pushing them across the finish line. Click any district to see the current representative.'}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * `/` and `/district/:key`. With a location (the signed-in user's, else the one saved in this browser) and the
+ * `myDistrict` flag on: the regional map and everyone who represents the visitor. Otherwise, and for deep links:
+ * the national Explore map with the endorsed-race carousel, as the legacy page had it.
+ */
+export default function HomePage() {
+  const { key: deepKey } = useParams();
+  const deepType = deepKey ? boundaryTypeOfKey(deepKey) : null;
+  const config = useConfig();
+  const { isEnabled, settings } = config;
+  const flagOn = !config.loading && isEnabled('myDistrict');
+  const signup = !config.loading && isEnabled('signup');
+  const session = useSession({ enabled: signup });
+  const version = settings['boundaries.version'];
+
+  const [saved, setSaved] = useState(null);
+  const [savedChecked, setSavedChecked] = useState(false);
+  const [needsConfirm, setNeedsConfirm] = useState(false);
+  const [promptDismissed, setPromptDismissed] = useState(false);
+  const [district, setDistrict] = useState(null);
+  const [mode, setMode] = useState(deepType ? 'explore' : 'personal');
+  const [focus, setFocus] = useState(deepType ? { type: deepType, key: deepKey, seq: 0 } : null);
+  const [endorsed, setEndorsed] = useState([]);
+  const [loadingEndorsed, setLoadingEndorsed] = useState(true);
+  const [ratings, setRatings] = useState(null);
+  const focusSeq = useRef(0);
+
+  const user = signup ? session.user : null;
+  const userHasLocation = Boolean(user?.state);
+  const sessionSettled = !signup || !session.loading;
+
+  // The browser's saved location (anonymous visitors), re-resolved when the boundaries changed.
+  useEffect(() => {
+    if (config.loading || !flagOn || !sessionSettled || userHasLocation) {
+      if (!config.loading && sessionSettled) setSavedChecked(true);
+      return;
+    }
+    let active = true;
+    refreshSavedLocation(version).then(({ location, needsConfirm: confirm }) => {
+      if (!active) return;
+      setSaved(location?.keys?.cd ? location : null);
+      setNeedsConfirm(confirm);
+      setSavedChecked(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [config.loading, flagOn, sessionSettled, userHasLocation, version]);
+
+  // Everything that represents the visitor.
+  const source = userHasLocation ? 'user' : saved ? 'saved' : null;
+  const requestUrl = flagOn && source ? myDistrictUrl(source === 'saved' ? saved : null) : null;
+  useEffect(() => {
+    if (!requestUrl) {
+      setDistrict(null);
+      return;
+    }
+    let active = true;
+    api(requestUrl).then(
+      (body) => active && setDistrict(body),
+      (err) => {
+        if (!active) return;
+        setDistrict(null);
+        if (err.code === 'unknown_boundary' && source === 'saved') {
+          clearLocation();
+          setSaved(null);
+          setNeedsConfirm(true);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [requestUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const hasLocation = Boolean(district);
+  const effectiveMode = hasLocation ? mode : 'explore';
+
+  // Endorsements (carousel and the endorsed panel) and ratings (map colors) for Explore.
+  useEffect(() => {
+    loadEndorsements()
+      .catch(() => [])
+      .then((cards) => {
+        setEndorsed(cards);
+        setLoadingEndorsed(false);
+      });
+  }, []);
+  useEffect(() => {
+    if (effectiveMode === 'explore' && !ratings) loadHouseRatings().then(setRatings, () => setRatings({}));
+  }, [effectiveMode, ratings]);
+
+  const endorsedByKey = useMemo(() => new Map(endorsed.map((c) => [c.distKey, c])), [endorsed]);
+  const panels = useDistrictPanel({ endorsedByKey });
+
+  // A deep link opens its district's panel once the endorsements are known (an endorsed seat opens EndorsedView).
+  const openedDeepLink = useRef(null);
+  useEffect(() => {
+    if (!deepType || loadingEndorsed || openedDeepLink.current === deepKey) return;
+    openedDeepLink.current = deepKey;
+    setMode('explore');
+    setFocus({ type: deepType, key: deepKey, seq: ++focusSeq.current });
+    panels.open(deepType, deepKey);
+  }, [deepKey, deepType, loadingEndorsed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function handleCard(card) {
+    setMode('explore');
+    setFocus({ type: 'cd', key: card.distKey, seq: ++focusSeq.current });
+    panels.openCard(card);
+  }
+
+  function changeLocation() {
+    clearLocation();
+    setSaved(null);
+    setDistrict(null);
+    setNeedsConfirm(false);
+    setPromptDismissed(false);
+    setMode('personal');
+  }
+
+  const loc = district?.location;
+  const districts = loc?.districts ?? {};
+  const personal = useMemo(
+    () =>
+      loc
+        ? {
+            state: loc.state,
+            version,
+            keys: Object.fromEntries(LEVELS.map((l) => [l, loc.districts[l]?.key ?? null])),
+          }
+        : null,
+    [loc, version],
+  );
+  const place = loc ? [districts.county?.name, districts.cd?.key ?? loc.stateName].filter(Boolean).join(' · ') : null;
+  const showPrompt = flagOn && savedChecked && !hasLocation && !userHasLocation && !deepKey && !promptDismissed;
+  const reconfirm = (needsConfirm || user?.needsReconfirm) && flagOn;
+  const ready = !config.loading;
+
+  return (
+    <div className="em-page hm-page">
+      <div className="em-page-inner">
+        <SiteHeader />
+      </div>
+
+      {reconfirm && (
+        <div className="hm-banner" role="status">
+          District maps changed. Please confirm your location.
+          {user?.needsReconfirm && <> <Link to="/account#location">Confirm</Link></>}
+        </div>
+      )}
+
+      {hasLocation ? (
+        <div className="em-page-inner hm-place">
+          <p>
+            <span className="hm-place-name">{place}</span>
+            {user ? (
+              <Link className="loc-link" to="/account#location">Change location</Link>
+            ) : (
+              <button type="button" className="loc-link" onClick={changeLocation}>Change location</button>
+            )}
+          </p>
+          {signup && !user && (
+            <Link className="hm-join" to="/join">Get updates for your district &mdash; Join</Link>
+          )}
+        </div>
+      ) : (
+        !deepKey && (
+          <div className="em-page-inner">
+            <Hero hero={settings['home.hero']} />
+          </div>
+        )
+      )}
+
+      <div className={`hm-map${hasLocation ? ' hm-map-personal' : ''}`}>
+        {ready && (
+          <Suspense fallback={<div className="map-loading">Loading map&hellip;</div>}>
+            <AfiMap
+              mode={effectiveMode}
+              onModeChange={(m) => {
+                setMode(m);
+                if (m === 'personal') setFocus(null);
+              }}
+              personal={personal}
+              tiles={settings['map.tiles'] ?? null}
+              basemap={settings['map.basemap'] ?? null}
+              ratings={ratings}
+              focus={focus}
+              onSelect={({ type, key, name }) => panels.open(type, key, name)}
+            />
+          </Suspense>
+        )}
+        {showPrompt && (
+          <div className="hm-prompt">
+            <button type="button" className="hm-prompt-close" aria-label="Dismiss" onClick={() => setPromptDismissed(true)}>&times;</button>
+            <p className="hm-prompt-title">See who represents you</p>
+            <LocationPrompt
+              version={version}
+              onResolved={(l) => {
+                if (l.keys?.cd) {
+                  setSaved(l);
+                  setNeedsConfirm(false);
+                  setMode('personal');
+                }
+              }}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="em-page-inner">
+        {effectiveMode === 'explore' && (
+          <div className="map-wrap hm-carousel">
+            <CandidateCarousel cards={endorsed} loading={loadingEndorsed} activeCard={panels.activeKey} onCardClick={handleCard} />
+          </div>
+        )}
+
+        {hasLocation && (
+          <div className="hm-sections">
+            <RepresentativeSection house={district.federal.house} districtName={districts.cd?.name} />
+            <SenatorsSection senate={district.federal.senate} senateEndorsements={district.federal.senateEndorsements} stateName={loc.stateName} />
+            <StateLegislatorsSection state={district.state} districts={districts} unicameral={UNICAMERAL_STATES.includes(loc.state)} />
+            <PrecinctSection districts={districts} />
+            <LocalOfficialsSection officials={district.local.officials} contactEmail={settings['contact.localOfficialsEmail']} />
+            <UpcomingElectionsSection elections={district.elections} stateName={loc.stateName} />
+            <BillsSection />
+          </div>
+        )}
+
+        <footer className="pg-ft">
+          <p>&copy; 2026 America First Index &middot; <a href="/">americafirstindex.us</a></p>
+        </footer>
+      </div>
+
+      {panels.panel}
+    </div>
+  );
+}
