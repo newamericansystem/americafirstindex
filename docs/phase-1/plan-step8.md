@@ -209,9 +209,9 @@ Add routes (all lazy-loaded except the map), behind `featureFlags.signup`:
 - [x] Tests: sign-up with a valid `locationToken` stores its keys and precision; a token from an older
       `boundaries.version` is rejected with a prompt to re-enter location; kiosk mode leaves `localStorage` empty.
       Done: `accounts.test.ts` (token cases) and `apps/web/src/pages/accounts/accounts.test.jsx` (kiosk).
-- [ ] Manual autofill check: on Safari iOS, Chrome Android, and desktop Chrome/Safari/Firefox/Edge, browser autofill
+- [x] Manual autofill check: on Safari iOS, Chrome Android, and desktop Chrome/Safari/Firefox/Edge, browser autofill
       fills email, name, and the full address in one action.
-      Safari on macOS and iOS: done 2026-12-17 (after PR #19). Chrome Android and desktop Chrome/Firefox/Edge: open.
+      Done 2026-12-17: Safari on macOS and iOS (after PR #19), Chrome on Android, and desktop Chrome, Firefox and Edge.
 - [x] Local: full flow with Mailpit (`http://localhost:8025`): join → email → confirm → account → change prefs → delete.
       Done 2026-12-17 against the test fixture boundaries (zip 11111): resolved TX-1; prefs saved; export downloaded;
       deletion removed the user, prefs, consents, sessions and tokens, added a `deleted` suppression and sent the notice.
@@ -220,17 +220,24 @@ Add routes (all lazy-loaded except the map), behind `featureFlags.signup`:
       Done 2026-12-17: SPF, DKIM and DMARC pass at iCloud, Gmail and Outlook. Outlook and iCloud filed it in the Inbox;
       Gmail filed it in Spam (shared `azurecomm.net` dev sender with no history, links to `*.azurestaticapps.net`). Prod
       sends from `mail.americafirstindex.us` with links to `americafirstindex.us`, but has no DMARC record yet (see `values.md`).
-- [ ] Prod: flag `signup` remains **off**. There are no per-user flags, so end-to-end testing happens in dev;
-      the flag is enabled in prod at launch in step 12.
+- [x] Prod: flag `signup` remains **off**. There are no per-user flags, so end-to-end testing happens in dev;
+      the flag is enabled in prod at launch in step 12. Checked 2026-12-17: prod `/v1/config` has `signup: false`.
 
 ## Acceptance criteria
 
-- [ ] Double opt-in sign-up with email + zip works end to end in dev, including the ambiguous-zip address path and
+- [x] Double opt-in sign-up with email + zip works end to end in dev, including the ambiguous-zip address path and
       one-field sign-up (email only) for visitors with a saved location.
-- [ ] Sessions are secure (HttpOnly, Secure, SameSite, hashed at rest) with CSRF protection.
-- [ ] Users can update their district and preferences, export their data, and delete their account (hard delete + suppression).
-- [ ] Consent records with policy versions, IP, and user agent are stored.
-- [ ] Admins can search and delete users and trigger district re-resolution.
+- [x] Sessions are secure (HttpOnly, Secure, SameSite, hashed at rest) with CSRF protection.
+- [x] Users can update their district and preferences, export their data, and delete their account (hard delete + suppression).
+- [x] Consent records with policy versions, IP, and user agent are stored.
+- [x] Admins can search and delete users and trigger district re-resolution.
+
+Confirmed in dev 2026-12-17 (human): the ambiguous-zip address path, email-only sign-up with a saved location,
+district change, export, delete, and the admin search, delete and "Re-resolve districts" (after the infra run created
+the `maintenance` queue). Local and automated checks are recorded under Verification.
+
+Before prod launch (step 12, not part of step 8): restore the `_dmarc` record (see `values.md`) and replace the
+placeholder Terms and Privacy text.
 
 ## Rollback
 
