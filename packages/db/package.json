@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./migrate": "./src/migrate.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./accounts-maintenance": "./src/accounts-maintenance.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

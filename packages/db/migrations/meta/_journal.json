@@ -43,6 +43,20 @@
       "when": 1797408059758,
       "tag": "0005_boundaries",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797501781309,
+      "tag": "0006_users",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797501783330,
+      "tag": "0007_policy_versions",
+      "breakpoints": true
     }
   ]
 }
