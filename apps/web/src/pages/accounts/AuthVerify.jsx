@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { setSessionUser } from '../../lib/session';
@@ -10,12 +10,14 @@ import Shell from './Shell';
  */
 export default function AuthVerify() {
   const navigate = useNavigate();
-  // Read once, then take the token out of the address bar (and history, screenshots, and referrers).
-  const [token] = useState(() => {
-    const t = new URLSearchParams(window.location.search).get('token');
-    if (t) window.history.replaceState(window.history.state, '', window.location.pathname);
-    return t;
-  });
+  // Read once, then take the token out of the address bar (and history, screenshots, and referrers). The initializer
+  // stays pure: StrictMode renders twice in development, and stripping the URL there left the second render without a token.
+  const [token] = useState(() => new URLSearchParams(window.location.search).get('token'));
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('token')) {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
