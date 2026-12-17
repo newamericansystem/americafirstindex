@@ -1,0 +1,36 @@
+.hdr{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:1rem 0;
+  border-bottom:1px solid var(--gold-rule);
+}
+.hdr-left{
+  display:flex;
+  align-items:center;
+  gap:.6rem;
+  text-decoration:none;
+}
+.hdr-left img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.hdr-left span{
+  font-family:'IM Fell Double Pica SC',serif;
+  font-size:1.1rem;
+  color:var(--gold);
+}
+.hdr-right{display:flex;align-items:center}
+.hdr-right a{
+  font-weight:700;font-size:.6rem;letter-spacing:3px;text-transform:uppercase;
+  color:var(--text-dim);text-decoration:none;margin-left:1.5rem;transition:color .2s;
+}
+.hdr-right a:hover{color:var(--gold-hot)}
+.hdr-right .hdr-join{color:var(--gold)}
+.hdr-back{
+  background:var(--gold)!important;
+  color:var(--bg)!important;
+  padding:.35rem .9rem;
+  border-radius:4px;
+}
+.hdr-back:hover{background:var(--gold-hot)!important}
+@media (max-width:600px){
+  .hdr-right a{margin-left:.9rem;letter-spacing:2px}
+}
