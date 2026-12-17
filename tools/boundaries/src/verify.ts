@@ -5,7 +5,24 @@ import { layerCounts, readArchive } from './pmtiles.ts';
 import { getSetting, VERSION_KEY } from './settings.ts';
 import { MAP_TILES_KEY, type MapTilesSetting } from './tiles.ts';
 
-export type CheckPoint = { state: string; name: string; lon: number; lat: number };
+export type CheckPoint = {
+  state: string;
+  name: string;
+  lon: number;
+  lat: number;
+  /**
+   * Known, checked disagreements with Open States at this point: when our district code equals `ours`, the
+   * mismatch is reported as a warning carrying `note` (which must cite the official source checked).
+   */
+  openStatesDiffers?: { type: 'cd' | 'sldu' | 'sldl'; ours: string; note: string }[];
+};
+
+/**
+ * States whose U.S. House map changed for the 120th Congress. Until it convenes, Open States (and the members table)
+ * still show the 119th Congress members elected under the old map, so a cd mismatch there is expected.
+ */
+const REDRAWN_FOR_120TH = ['AL', 'CA', 'FL', 'LA', 'NC', 'OH', 'TN', 'TX', 'UT'];
+const CONGRESS_120_CONVENES = Date.parse('2027-01-03T17:00:00Z');
 
 export type VerifyOptions = {
   states?: string[];
@@ -16,6 +33,8 @@ export type VerifyOptions = {
   /** Pause between Open States requests, to stay within the key's rate limit. */
   openStatesDelayMs?: number;
   fetch?: typeof fetch;
+  /** Current time, for tests. */
+  now?: number;
 };
 
 /** Expected district counts that are known exactly; other states only need at least one. */
@@ -25,10 +44,19 @@ const NO_LEGISLATIVE_DISTRICTS = ['DC'];
 const norm = (s: string) =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b0+(\d)/g, '$1');
 
-/** Open States district names vs. our code or name ("9" vs "009"; "Strafford 9" vs "State House District Strafford 09"). */
+/** Chamber words TIGER appends to a named district ("8th Suffolk District", "Washington Senatorial District"). */
+const DISTRICT_SUFFIX = / (state )?(senate |house |senatorial |assembly |representative )?district$/;
+
+/**
+ * Open States district names vs. our code or name ("9" vs "009"; "Strafford 9" vs "State House District Strafford 09";
+ * "8th Suffolk" vs "8th Suffolk District"). Idaho elects two House members per district as seats "19A" and "19B".
+ */
 export function sameDistrict(openStates: string, ours: { code: string; name: string }) {
   const os = norm(openStates);
-  return os === norm(ours.code) || norm(ours.name).endsWith(` ${os}`) || norm(ours.name) === os;
+  const code = norm(ours.code);
+  const name = norm(ours.name).replace(DISTRICT_SUFFIX, '');
+  if (os === code || name === os || name.endsWith(` ${os}`)) return true;
+  return /^\d+[ab]$/.test(os) && /^\d+$/.test(code) && os.slice(0, -1) === code;
 }
 
 type OpenStatesPerson = {
@@ -40,7 +68,15 @@ type OpenStatesPerson = {
 async function openStatesGeo(key: string, p: CheckPoint, fetchImpl: typeof fetch): Promise<OpenStatesPerson[]> {
   const url = `https://v3.openstates.org/people.geo?lat=${p.lat}&lng=${p.lon}&per_page=50`;
   for (let attempt = 1; ; attempt++) {
-    const res = await fetchImpl(url, { headers: { 'X-API-KEY': key }, signal: AbortSignal.timeout(20_000) });
+    let res: Response;
+    try {
+      res = await fetchImpl(url, { headers: { 'X-API-KEY': key }, signal: AbortSignal.timeout(20_000) });
+    } catch (err) {
+      // Timeouts and dropped connections are transient; retry them like a 5xx.
+      if (attempt >= 4) throw new Error(`Open States people.geo (${p.state} ${p.name}): ${(err as Error).message}`);
+      await new Promise((r) => setTimeout(r, 15_000 * attempt));
+      continue;
+    }
     if (res.ok) return ((await res.json()) as { results: OpenStatesPerson[] }).results;
     if (attempt >= 4 || (res.status < 500 && res.status !== 429)) throw new Error(`Open States people.geo: HTTP ${res.status}`);
     await new Promise((r) => setTimeout(r, 15_000 * attempt));
@@ -129,6 +165,7 @@ export async function verify(ctx: Context, opts: VerifyOptions = {}) {
   const key = opts.openStatesKey;
   if (!key && !opts.skipOpenStates) fail('OPENSTATES_API_KEY is not set (pass --skip-openstates to check points without it)');
   const fetchImpl = opts.fetch ?? fetch;
+  const now = opts.now ?? Date.now();
   let federalSeen = false;
   for (const [i, p] of points.entries()) {
     const { rows } = await db.query<{ type: BoundaryType; key: string; code: string; name: string }>(
@@ -159,12 +196,20 @@ export async function verify(ctx: Context, opts: VerifyOptions = {}) {
       else if (!federal && role.org_classification === 'lower') type = 'sldl';
       if (!type || NO_LEGISLATIVE_DISTRICTS.includes(p.state)) continue;
       const mine = ours(type);
+      const known = p.openStatesDiffers?.find((d) => d.type === type && mine && d.ours === mine.code);
       if (type === 'cd') {
         federalSeen = true;
         const theirs = toMapDistKey(role.district.includes('-') ? role.district : `${p.state}-${role.district}`);
-        if (theirs !== mine?.key) fail(`point ${label}: cd ${mine?.key ?? 'none'}, Open States ${role.district} (${person.name})`);
+        if (theirs === mine?.key) continue;
+        const msg = `point ${label}: cd ${mine?.key ?? 'none'}, Open States ${role.district} (${person.name})`;
+        if (known) warnings.push(`${msg}: ${known.note}`);
+        else if (now < CONGRESS_120_CONVENES && REDRAWN_FOR_120TH.includes(p.state)) {
+          warnings.push(`${msg}: new map; Open States shows the 119th Congress until January 3, 2027`);
+        } else fail(msg);
       } else if (!mine || !sameDistrict(role.district, mine)) {
-        fail(`point ${label}: ${type} ${mine ? `${mine.code} "${mine.name}"` : 'none'}, Open States "${role.district}" (${person.name})`);
+        const msg = `point ${label}: ${type} ${mine ? `${mine.code} "${mine.name}"` : 'none'}, Open States "${role.district}" (${person.name})`;
+        if (known) warnings.push(`${msg}: ${known.note}`);
+        else fail(msg);
       }
     }
   }

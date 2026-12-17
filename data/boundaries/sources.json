@@ -100,7 +100,6 @@
         "MT",
         "NC",
         "ND",
-        "NH",
         "NM",
         "NY",
         "OK",
@@ -646,23 +645,6 @@
       "note": "Features are precinct parts and part splits (912) dissolved on Precinct; counties are assigned by overlap because CountyID miscodes Morton as 30859, and the file has no precinct names."
     },
     {
-      "id": "nh-vtd-current",
-      "type": "vtd",
-      "state": "NH",
-      "vintage": "2022 voting wards (NH GRANIT / Office of Planning and Development, updated 2025-05-13)",
-      "url": "https://nhgeodata.unh.edu/hosting/rest/services/Hosted/APB_ElectoralDistricts/FeatureServer/11/query?where=district%20NOT%20IN%20%28%27Lebanon-%20entire%27%2C%27Keene-%20entire%27%2C%27Manchester-%20entire%27%2C%27Nashua-%20entire%27%2C%27Concord-%20entire%27%2C%27Portsmouth-%20entire%27%29&outFields=*&f=geojson",
-      "fileName": "nh-precincts-2022.geojson",
-      "license": "Terms unstated; ArcGIS item says \"No License Provided\" (public NH GRANIT clearinghouse data)",
-      "fields": {
-        "code": [
-          "fips",
-          "district"
-        ],
-        "name": "district"
-      },
-      "note": "Units are whole towns or city wards; the query drops six whole-city rows (Concord, Keene, Lebanon, Manchester, Nashua, Portsmouth) that overlap those cities' wards, and counties come from overlap."
-    },
-    {
       "id": "nm-vtd-current",
       "type": "vtd",
       "state": "NM",
@@ -1034,6 +1016,7 @@
     "Geojson_MO.v07.zip": "bba38196856441fcf0d63a32fbe21318c0cb7d90a6c70fbb4b040b933a44a87d",
     "Geojson_MS.v07.zip": "3832163fb5204d0de65cb10e4ffae75b876c7731cc8a4b7db5f896323a167901",
     "Geojson_NE.v07.zip": "6a711185b81025417fc723b8aeb49dc0bb4566b496700b1d8f1250de9cba7e7a",
+    "Geojson_NH.v07.zip": "f9ab2120f0b0b49926932aa25fe383c0f661cd0dd794270748da608087580078",
     "Geojson_NJ.v07.zip": "c0cd568df577d77b24565b8d1a69a4ecc99e959e90b770c9e9609f5882ea547f",
     "Geojson_NV.v07.zip": "c4ff2756b6a8fc11b4941abe918eb661e43a3cfb6cede1b2a4f4dfd5ed6a6227",
     "Geojson_OH.v07.zip": "2e27a8306270d18fb990d1dff13f98eecc03fbca99f11fb5c9ea5727495d4005",
@@ -1092,7 +1075,6 @@
     "NEW_KENT_COUNTY.zip": "b09d0cc2aaede403309f363d4d32066fdef2f093eb4d37b66e2f0cda355ed684",
     "New_Mexico_Voting_Precinct_20260717_FGDC.original.zip": "1d44f66b15ca2109e8b35e141d75092bef566525c6c7ccb091eaa483040f28a4",
     "NEWPORT_NEWS_CITY.zip": "a15c73b9ba5f97062dc3a21112d7ef03956b1e859b20f4b882efdd7ae66e6f81",
-    "nh-precincts-2022.geojson": "80afffe9554e05c1a9f491e95a55f020c19287a7cb182b10e9c6488d0d3dca75",
     "NORFOLK_CITY.zip": "ba7f8e8c4bd8ee8bf22e9ea50eb5b97974003b0bcdc85280ef5bc190469db48d",
     "NORTHAMPTON_COUNTY.zip": "df7caa0cabfd4ffc166f2733ac49a75c0b7021afa094aab3aed56d4a71851b3d",
     "NORTHUMBERLAND_COUNTY.zip": "5d6b1b8833a80e0ecfb7b6070242946ff711952efbc4f903f69dccf39648b7ca",

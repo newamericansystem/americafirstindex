@@ -4,6 +4,7 @@ import type { Layer, SourceFile } from '../src/manifest.ts';
 import { sourceFiles, validateManifest, type Manifest } from '../src/manifest.ts';
 import { normalizeFeature } from '../src/normalize.ts';
 import { sridFromGeojsonHead, sridFromPrj } from '../src/read.ts';
+import { sameDistrict } from '../src/verify.ts';
 
 const NAD83 =
   'GEOGCS["GCS_North_American_1983",DATUM["D_North_American_1983",SPHEROID["GRS_1980",6378137.0,298.257222101]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
@@ -93,5 +94,29 @@ describe('manifest', () => {
     const hubA = layer({ id: 'c', type: 'vtd', url: 'http://hub/items/1/shapefile', state: 'TX' });
     const hubB = layer({ id: 'd', type: 'vtd', url: 'http://hub/items/2/shapefile', state: 'WY' });
     expect(() => validateManifest(manifest([hubA, hubB]))).toThrow(/File name shapefile/);
+  });
+});
+
+describe('Open States district matching', () => {
+  it('matches numeric and named districts', () => {
+    expect(sameDistrict('9', { code: '009', name: 'State House District 9' })).toBe(true);
+    expect(sameDistrict('Strafford 9', { code: '809', name: 'State House District Strafford 09' })).toBe(true);
+    expect(sameDistrict('10', { code: '9', name: 'State House District 9' })).toBe(false);
+  });
+
+  it('ignores the chamber words TIGER appends to named districts', () => {
+    expect(sameDistrict('8th Suffolk', { code: '130', name: '8th Suffolk District' })).toBe(true);
+    expect(sameDistrict('Hampden', { code: 'D03', name: 'Hampden District' })).toBe(true);
+    expect(sameDistrict('Washington', { code: 'WAS', name: 'Washington Senatorial District' })).toBe(true);
+    expect(sameDistrict('Washington-4', { code: 'WA4', name: 'Washington-4 State House District' })).toBe(true);
+    expect(sameDistrict('Washington-5', { code: 'WA4', name: 'Washington-4 State House District' })).toBe(false);
+    expect(sameDistrict('9th Suffolk', { code: '130', name: '8th Suffolk District' })).toBe(false);
+  });
+
+  it("treats Idaho's A/B seats as one district, but not lettered districts", () => {
+    expect(sameDistrict('19A', { code: '19', name: 'State House District 19' })).toBe(true);
+    expect(sameDistrict('19B', { code: '19', name: 'State House District 19' })).toBe(true);
+    expect(sameDistrict('18A', { code: '19', name: 'State House District 19' })).toBe(false);
+    expect(sameDistrict('1B', { code: '01A', name: 'State House District 1A' })).toBe(false);
   });
 });

@@ -99,6 +99,31 @@ jobs:
             echo "STORAGE_ACCOUNT_NAME=$(az storage account list -g "$AZURE_RG" --query "[?starts_with(name, 'stafi')].name | [0]" -o tsv)"
           } | tee -a "$GITHUB_ENV"
 
+      # Some source hosts refuse connections from cloud runners, and ArcGIS Hub regenerates its exports with new bytes
+      # (and so new checksums). The private boundaries-raw container keeps the exact files pinned in sources.json; the
+      # loader still verifies every checksum, so a file from the mirror is trusted no more than one from its source.
+      - name: Fetch boundary sources from the mirror
+        if: startsWith(inputs.task, 'boundaries-')
+        run: |
+          set -euo pipefail
+          mkdir -p data/raw
+          if ! az storage blob list --account-name "$STORAGE_ACCOUNT_NAME" -c boundaries-raw --auth-mode login \
+               --query "[].name" -o tsv > "$RUNNER_TEMP/mirror.txt"; then
+            rm -f "$RUNNER_TEMP/mirror.txt"
+            echo "::warning::boundaries-raw container not readable; downloading every source from its publisher"
+            exit 0
+          fi
+          jq -r '.checksums | keys[]' data/boundaries/sources.json > "$RUNNER_TEMP/pinned.txt"
+          n=0
+          while IFS= read -r f; do
+            if grep -Fxq -- "$f" "$RUNNER_TEMP/pinned.txt" && [ ! -e "data/raw/$f" ]; then
+              az storage blob download --account-name "$STORAGE_ACCOUNT_NAME" -c boundaries-raw --auth-mode login \
+                -n "$f" -f "data/raw/$f" -o none --only-show-errors
+              n=$((n + 1))
+            fi
+          done < "$RUNNER_TEMP/mirror.txt"
+          echo "Fetched $n file(s) from the mirror"
+
       - name: Open Postgres firewall for this runner
         run: |
           set -euo pipefail
@@ -147,6 +172,22 @@ jobs:
             boundaries-verify) b verify "${verify_flags[@]}" ;;
             *) echo "::error::Unknown task $TASK"; exit 1 ;;
           esac
+
+      # Only after a successful run: every file the loader read by then matched its pinned checksum.
+      - name: Save new boundary sources to the mirror
+        if: success() && startsWith(inputs.task, 'boundaries-')
+        run: |
+          set -euo pipefail
+          [ -f "$RUNNER_TEMP/mirror.txt" ] || { echo "Mirror not available; skipping"; exit 0; }
+          n=0
+          while IFS= read -r f; do
+            if [ -f "data/raw/$f" ] && ! grep -Fxq -- "$f" "$RUNNER_TEMP/mirror.txt"; then
+              az storage blob upload --account-name "$STORAGE_ACCOUNT_NAME" -c boundaries-raw --auth-mode login \
+                -n "$f" -f "data/raw/$f" -o none --only-show-errors
+              n=$((n + 1))
+            fi
+          done < <(jq -r '.checksums | keys[]' data/boundaries/sources.json)
+          echo "Saved $n file(s) to the mirror"
 
       - name: Close Postgres firewall
         if: always()
