@@ -13,7 +13,13 @@ import endorsementRoutes from './routes/endorsements.ts';
 import ratingRoutes from './routes/ratings.ts';
 import lookupRoutes from './routes/lookup.ts';
 import boundaryRoutes from './routes/boundaries.ts';
+import authRoutes from './routes/auth.ts';
+import meRoutes from './routes/me.ts';
 import adminRoutes from './routes/admin/index.ts';
+import userAuthPlugin from './plugins/user-auth.ts';
+import { createMailer, type Mailer } from './services/mailer.ts';
+import { createMaintenanceQueue, type MaintenanceQueue } from './services/queue.ts';
+import type { EmailTransport } from '@afi/email';
 import { createAdminTokenVerifier, type AdminTokenVerifier } from './plugins/admin-auth.ts';
 import { createMediaService, type MediaService } from './services/media.ts';
 import { createLookupService, type LookupService } from './services/lookup.ts';
@@ -28,6 +34,9 @@ declare module 'fastify' {
     /** Null when no storage account or Azurite connection is configured. */
     media: MediaService | null;
     lookup: LookupService;
+    mailer: Mailer;
+    /** Null when no storage account or Azurite connection is configured. */
+    maintenanceQueue: MaintenanceQueue | null;
   }
 }
 
@@ -41,6 +50,10 @@ export type BuildAppOptions = {
   logStream?: NodeJS.WritableStream;
   /** fetch used by the geocoders; tests pass a stub. */
   lookupFetch?: typeof fetch;
+  /** Email transport; tests pass a MemoryTransport. Defaults to SMTP locally and ACS elsewhere. */
+  emailTransport?: EmailTransport | null;
+  /** Tests pass a stub; defaults to the `maintenance` Storage queue. */
+  maintenanceQueue?: MaintenanceQueue | null;
 };
 
 function adminVerifier(config: Config, jwks?: JWTVerifyGetKey): AdminTokenVerifier | null {
@@ -67,6 +80,8 @@ export async function buildApp({
   adminJwks,
   logStream,
   lookupFetch,
+  emailTransport,
+  maintenanceQueue,
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: true,
@@ -86,6 +101,8 @@ export async function buildApp({
   app.decorate('congress', congressClient !== undefined ? congressClient : defaultCongressClient(app, config));
   app.decorate('media', createMediaService(config));
   app.decorate('lookup', createLookupService({ db, config, log: app.log, fetch: lookupFetch }));
+  app.decorate('mailer', createMailer({ db, config, log: app.log, transport: emailTransport }));
+  app.decorate('maintenanceQueue', maintenanceQueue !== undefined ? maintenanceQueue : createMaintenanceQueue(config));
   app.addHook('onClose', async () => {
     await pool.end();
   });
@@ -94,6 +111,7 @@ export async function buildApp({
   await app.register(securityPlugin);
   await app.register(corsPlugin, { config });
   await app.register(cookiesPlugin, { config });
+  await app.register(userAuthPlugin, { config });
 
   await app.register(healthRoutes);
   await app.register(configRoutes);
@@ -102,6 +120,8 @@ export async function buildApp({
   await app.register(ratingRoutes);
   await app.register(lookupRoutes);
   await app.register(boundaryRoutes);
+  await app.register(authRoutes);
+  await app.register(meRoutes);
   await app.register(adminRoutes, { prefix: '/v1/admin', verify: adminVerifier(config, adminJwks) });
 
   return app;

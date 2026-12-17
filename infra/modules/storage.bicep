@@ -83,7 +83,7 @@ resource queueService 'Microsoft.Storage/storageAccounts/queueServices@2025-01-0
 }
 
 resource queues 'Microsoft.Storage/storageAccounts/queueServices/queues@2025-01-01' = [
-  for q in ['email-outbound', 'email-events']: {
+  for q in ['email-outbound', 'email-events', 'maintenance']: {
     parent: queueService
     name: q
   }
