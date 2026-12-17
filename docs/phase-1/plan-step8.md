@@ -202,14 +202,20 @@ Add routes (all lazy-loaded except the map), behind `featureFlags.signup`:
 
 ## Verification
 
-- [ ] Tests: signup new/existing/pending paths all return 202; honeypot; token expiry and reuse; session sliding expiry;
+- [x] Tests: signup new/existing/pending paths all return 202; honeypot; token expiry and reuse; session sliding expiry;
       CSRF header and Origin enforcement; rate limits; `PATCH /v1/me` re-resolution; deletion cascades and suppression;
       export contents; logs contain no raw tokens or addresses.
-- [ ] Tests: sign-up with a valid `locationToken` stores its keys and precision; a token from an older
+      Done: `apps/api/test/accounts.test.ts` (31 tests), passing in CI since PR #18.
+- [x] Tests: sign-up with a valid `locationToken` stores its keys and precision; a token from an older
       `boundaries.version` is rejected with a prompt to re-enter location; kiosk mode leaves `localStorage` empty.
+      Done: `accounts.test.ts` (token cases) and `apps/web/src/pages/accounts/accounts.test.jsx` (kiosk).
 - [ ] Manual autofill check: on Safari iOS, Chrome Android, and desktop Chrome/Safari/Firefox/Edge, browser autofill
       fills email, name, and the full address in one action.
-- [ ] Local: full flow with Mailpit (`http://localhost:8025`): join → email → confirm → account → change prefs → delete.
+      Safari on macOS and iOS: done 2026-12-17 (after PR #19). Chrome Android and desktop Chrome/Firefox/Edge: open.
+- [x] Local: full flow with Mailpit (`http://localhost:8025`): join → email → confirm → account → change prefs → delete.
+      Done 2026-12-17 against the test fixture boundaries (zip 11111): resolved TX-1; prefs saved; export downloaded;
+      deletion removed the user, prefs, consents, sessions and tokens, added a `deleted` suppression and sent the notice.
+      It found that `/auth/verify` showed "link has expired" under React StrictMode (local dev only); fixed in the same PR.
 - [x] Dev: full flow with real ACS email to a test inbox (Gmail and Outlook); check SPF/DKIM pass in the message headers.
       Done 2026-12-17: SPF, DKIM and DMARC pass at iCloud, Gmail and Outlook. Outlook and iCloud filed it in the Inbox;
       Gmail filed it in Spam (shared `azurecomm.net` dev sender with no history, links to `*.azurestaticapps.net`). Prod

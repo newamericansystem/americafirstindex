@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -75,15 +76,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderAt(path, element) {
+function renderAt(path, element, { strict = false } = {}) {
   window.history.replaceState({}, '', path);
-  return render(
+  const tree = (
     <BrowserRouter>
       <Routes>
         <Route path="*" element={element} />
       </Routes>
-    </BrowserRouter>,
+    </BrowserRouter>
   );
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 const bodyOf = (call) => JSON.parse(call[1].body);
@@ -188,6 +190,17 @@ describe('AuthVerify', () => {
     expect(window.location.search).toBe('');
     expect(fetchMock.mock.calls.find(([u]) => u === '/v1/auth/verify')).toBeUndefined();
 
+    await user.click(screen.getByRole('button', { name: /confirm and continue/i }));
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    const call = fetchMock.mock.calls.find(([u]) => u === '/v1/auth/verify');
+    expect(bodyOf(call)).toEqual({ token: 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG' });
+  });
+
+  it('keeps the token under StrictMode (development double render)', async () => {
+    fetchMock.mockImplementation(async (url) => (url === '/v1/auth/verify' ? json({ user: ME }) : json({}, 401)));
+    const user = userEvent.setup();
+    renderAt('/auth/verify?token=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG', <AuthVerify />, { strict: true });
+    expect(window.location.search).toBe('');
     await user.click(screen.getByRole('button', { name: /confirm and continue/i }));
     await waitFor(() => expect(window.location.pathname).toBe('/'));
     const call = fetchMock.mock.calls.find(([u]) => u === '/v1/auth/verify');
