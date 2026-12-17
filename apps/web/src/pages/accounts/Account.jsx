@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { STATE_NAMES } from '@afi/shared';
 import { Address, Email } from '@afi/shared/schemas';
+import AddressFields, { readAddress } from '../../components/AddressFields';
 import LocationPrompt from '../../components/LocationPrompt';
 import { api } from '../../lib/api';
 import { useConfig } from '../../lib/config';
@@ -77,36 +78,13 @@ function AddressForm({ zip, busy, onSubmit }) {
       className="acct-form"
       onSubmit={(e) => {
         e.preventDefault();
-        const f = new FormData(e.currentTarget);
-        const parsed = Address.safeParse({
-          line1: String(f.get('address-line1') ?? ''),
-          city: String(f.get('address-level2') ?? '').trim() || undefined,
-          state: String(f.get('address-level1') ?? '').trim() || undefined,
-          zip: String(f.get('postal-code') ?? ''),
-        });
+        const parsed = Address.safeParse(readAddress(e.currentTarget, zip) ?? {});
         if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Check the address.');
         setError(null);
         onSubmit(parsed.data);
       }}
     >
-      <label>
-        Street address
-        <input name="address-line1" autoComplete="address-line1" required maxLength={100} />
-      </label>
-      <div className="acct-row">
-        <label>
-          City
-          <input name="address-level2" autoComplete="address-level2" maxLength={100} />
-        </label>
-        <label>
-          State
-          <input name="address-level1" autoComplete="address-level1" maxLength={2} size={3} />
-        </label>
-        <label>
-          Zip
-          <input name="postal-code" autoComplete="postal-code" inputMode="numeric" pattern="\d{5}" maxLength={5} defaultValue={zip} required />
-        </label>
-      </div>
+      <AddressFields idPrefix="acct" zip={zip} required />
       {error && <p className="acct-error" role="alert">{error}</p>}
       <button type="submit" className="acct-btn" disabled={busy}>Find my precinct</button>
       <p className="acct-note">We use your address once to find your districts and don&rsquo;t save it.</p>

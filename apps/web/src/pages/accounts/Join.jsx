@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { STATE_NAMES } from '@afi/shared';
 import { SignupBody } from '@afi/shared/schemas';
+import AddressFields, { readAddress } from '../../components/AddressFields';
 import LocationPrompt from '../../components/LocationPrompt';
 import { api } from '../../lib/api';
 import { signupSource } from '../../lib/attribution';
@@ -32,18 +33,6 @@ function locationBody(location, address) {
   if (location.locationToken) body.locationToken = location.locationToken;
   else if (location.precision === 'user_selected' && location.keys?.cd) body.selectedCdKey = location.keys.cd;
   return body;
-}
-
-function readAddress(form, zip) {
-  const f = new FormData(form);
-  const line1 = String(f.get('address-line1') ?? '').trim();
-  if (!line1) return null;
-  return {
-    line1,
-    city: String(f.get('address-level2') ?? '').trim() || undefined,
-    state: String(f.get('address-level1') ?? '').trim().toUpperCase() || undefined,
-    zip: String(f.get('postal-code') ?? '').trim() || zip,
-  };
 }
 
 export default function Join() {
@@ -186,24 +175,7 @@ export default function Join() {
           <details className="acct-collapse">
             <summary>Add your street address for precinct-level updates</summary>
             <div className="acct-form">
-              <label>
-                Street address
-                <input name="address-line1" autoComplete="address-line1" maxLength={100} />
-              </label>
-              <div className="acct-row">
-                <label>
-                  City
-                  <input name="address-level2" autoComplete="address-level2" maxLength={100} />
-                </label>
-                <label>
-                  State
-                  <input name="address-level1" autoComplete="address-level1" maxLength={2} size={3} />
-                </label>
-                <label>
-                  Zip
-                  <input name="postal-code" autoComplete="postal-code" inputMode="numeric" pattern="\d{5}" maxLength={5} defaultValue={location.zip} />
-                </label>
-              </div>
+              <AddressFields idPrefix="join" zip={location.zip} />
               <p className="acct-note">We use your address once to find your precinct and don&rsquo;t save it.</p>
               {err('address')}
             </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { STATE_NAMES } from '@afi/shared';
 import { api } from '../lib/api';
 import { clearLocation, hasSourceParam, isKiosk, refreshSavedLocation, saveLocation } from '../lib/location';
+import AddressFields, { readAddress } from './AddressFields';
 import './LocationPrompt.css';
 
 const GEO_TIMEOUT_MS = 10_000;
@@ -27,47 +28,17 @@ function currentPosition() {
   });
 }
 
-function AddressForm({ zip, busy, onSubmit }) {
+function AddressForm({ zip, busy, onSubmit, autoFocus }) {
   return (
     <form
       className="loc-address"
       onSubmit={(e) => {
         e.preventDefault();
-        const f = new FormData(e.currentTarget);
-        onSubmit({
-          line1: String(f.get('address-line1') ?? '').trim(),
-          city: String(f.get('address-level2') ?? '').trim() || undefined,
-          state: String(f.get('address-level1') ?? '').trim().toUpperCase() || undefined,
-          zip: String(f.get('postal-code') ?? '').trim(),
-        });
+        const address = readAddress(e.currentTarget);
+        if (address) onSubmit(address);
       }}
     >
-      <label>
-        Street address
-        <input name="address-line1" autoComplete="address-line1" required maxLength={100} />
-      </label>
-      <div className="loc-address-row">
-        <label>
-          City
-          <input name="address-level2" autoComplete="address-level2" maxLength={100} />
-        </label>
-        <label>
-          State
-          <input name="address-level1" autoComplete="address-level1" maxLength={2} size={3} />
-        </label>
-        <label>
-          Zip
-          <input
-            name="postal-code"
-            autoComplete="postal-code"
-            inputMode="numeric"
-            pattern="\d{5}"
-            maxLength={5}
-            defaultValue={zip}
-            required
-          />
-        </label>
-      </div>
+      <AddressFields idPrefix="loc" zip={zip} required autoFocus={autoFocus} />
       <button type="submit" disabled={busy}>
         {busy ? 'Looking up…' : 'Find my districts'}
       </button>
@@ -173,6 +144,20 @@ export default function LocationPrompt({ version, onResolved }) {
   }
 
   if (!location) {
+    if (showAddress) {
+      // Starting with the full address lets browser AutoFill fill every field at once; a lone zip field never
+      // gets address suggestions.
+      return (
+        <section className="loc-prompt">
+          {notice && <p className="loc-notice">{notice}</p>}
+          <AddressForm busy={busy} onSubmit={submitAddress} autoFocus />
+          <button type="button" className="loc-link" onClick={() => setShowAddress(false)}>
+            Just use my zip code
+          </button>
+          {error && <p className="loc-error" role="alert">{error}</p>}
+        </section>
+      );
+    }
     return (
       <section className="loc-prompt">
         {notice && <p className="loc-notice">{notice}</p>}
@@ -183,9 +168,10 @@ export default function LocationPrompt({ version, onResolved }) {
             submitZip(String(new FormData(e.currentTarget).get('postal-code')).trim());
           }}
         >
-          <label>
+          <label htmlFor="loc-zip-only">
             Your zip code
             <input
+              id="loc-zip-only"
               name="postal-code"
               autoComplete="postal-code"
               inputMode="numeric"
@@ -198,6 +184,9 @@ export default function LocationPrompt({ version, onResolved }) {
             {busy ? 'Looking up…' : 'Show my representatives'}
           </button>
         </form>
+        <button type="button" className="loc-link" onClick={() => setShowAddress(true)} disabled={busy}>
+          Enter my full address instead
+        </button>
         {deviceAllowed && (
           <button type="button" className="loc-link" onClick={useDevice} disabled={busy}>
             Use my current location
