@@ -5,6 +5,7 @@
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "APP_ENV": "local",
     "DATABASE_URL": "postgresql://afi:afi@localhost:5432/afi",
-    "CONGRESS_API_KEY": ""
+    "CONGRESS_API_KEY": "",
+    "OPENSTATES_API_KEY": ""
   }
 }

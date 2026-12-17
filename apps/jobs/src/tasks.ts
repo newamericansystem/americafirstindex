@@ -2,6 +2,7 @@ import { syncMemberBills, syncMembers, type Logger } from '@afi/congress';
 import { getCongressClient, intSetting } from './lib/congress.ts';
 import { cleanupAuth, reresolveUsers } from '@afi/db/accounts-maintenance';
 import { getDb } from './lib/db.ts';
+import { syncStateLegislators } from '@afi/openstates';
 
 /** Handlers shared by the timer functions and the local CLI. */
 export const tasks = {
@@ -21,6 +22,19 @@ export const tasks = {
     });
     log.info('syncMemberBills finished', result);
     return result;
+  },
+
+  /** Open States bulk CSVs need no key; OPENSTATES_API_KEY is only a fallback. `STATES=TX,WY` limits a backfill. */
+  async syncStateLegislators(log: Logger) {
+    const states = process.env.STATES?.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+    if (!process.env.OPENSTATES_API_KEY) log.info('OPENSTATES_API_KEY not set; using Open States bulk files only');
+    const { unmatched, ...result } = await syncStateLegislators(getDb(), {
+      log,
+      states: states?.length ? states : undefined,
+      apiKey: process.env.OPENSTATES_API_KEY,
+    });
+    log.info('syncStateLegislators finished', { ...result, unmatched: unmatched.length });
+    return { ...result, unmatched };
   },
 
   async cleanupAuth(log: Logger) {

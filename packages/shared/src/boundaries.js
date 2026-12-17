@@ -76,3 +76,34 @@ export function countyGeoid(state, county) {
   if (/^\d{1,3}$/.test(s)) return fips + s.padStart(3, '0');
   throw new Error(`Invalid county "${county}" for ${state}`);
 }
+
+const normDistrict = (s) =>
+  String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b0+(\d)/g, '$1');
+
+/** Chamber words TIGER appends to a named district ("8th Suffolk District", "Washington Senatorial District"). */
+const DISTRICT_SUFFIX = / (state )?(senate |house |senatorial |assembly |representative )?district$/;
+
+/**
+ * Whether an Open States district name names our boundary, by its TIGER name ("Strafford 9" vs
+ * "State House District Strafford 09"; "8th Suffolk" vs "8th Suffolk District").
+ * @param {string} openStates
+ * @param {{ name: string }} ours
+ */
+export function sameDistrictName(openStates, ours) {
+  const os = normDistrict(openStates);
+  const name = normDistrict(ours.name).replace(DISTRICT_SUFFIX, '');
+  return name === os || name.endsWith(` ${os}`);
+}
+
+/**
+ * Open States district names vs. our code or name ("9" vs "009"; "Strafford 9" vs "State House District Strafford 09";
+ * "8th Suffolk" vs "8th Suffolk District"). Idaho elects two House members per district as seats "19A" and "19B".
+ * @param {string} openStates
+ * @param {{ code: string, name: string }} ours
+ */
+export function sameDistrict(openStates, ours) {
+  const os = normDistrict(openStates);
+  const code = normDistrict(ours.code);
+  if (os === code || sameDistrictName(openStates, ours)) return true;
+  return /^\d+[ab]$/.test(os) && /^\d+$/.test(code) && os.slice(0, -1) === code;
+}

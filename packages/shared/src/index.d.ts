@@ -58,6 +58,8 @@ export declare function boundaryLevel(type: BoundaryType, state: string): Bounda
 export declare function normalizeCode(code: string | number): string;
 export declare function boundaryKey(type: BoundaryType, state: string, code: string | number, county?: string): string;
 export declare function countyGeoid(state: string, county: string | number | undefined): string;
+export declare function sameDistrictName(openStates: string, ours: { name: string }): boolean;
+export declare function sameDistrict(openStates: string, ours: { code: string; name: string }): boolean;
 
 export declare const STATE_TIMEZONE: Readonly<Record<string, string>>;
 export declare function stateTimezone(state: string | null | undefined): string | null;

@@ -57,6 +57,13 @@
       "when": 1797501783330,
       "tag": "0007_policy_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797512956383,
+      "tag": "0008_officials",
+      "breakpoints": true
     }
   ]
 }

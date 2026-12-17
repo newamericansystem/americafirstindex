@@ -34,7 +34,7 @@ export async function mediaContainer(env: NodeJS.ProcessEnv = process.env): Prom
 }
 
 /** Azurite only: lets the local web app read PMTiles with range requests (Azure's CORS rule is set in Bicep). */
-export async function allowLocalRangeRequests(media: Media, origin = 'http://localhost:5173') {
+export async function allowLocalRangeRequests(media: Media, origin = process.env.PUBLIC_WEB_ORIGIN || 'http://localhost:5173') {
   if (!media.local) return;
   const props = await media.service.getProperties();
   const rules = (props.cors ?? []).filter((r) => r.allowedOrigins !== origin);

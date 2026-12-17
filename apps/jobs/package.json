@@ -17,6 +17,7 @@
   "dependencies": {
     "@afi/congress": "^0.0.0",
     "@afi/db": "^0.0.0",
+    "@afi/openstates": "^0.0.0",
     "@afi/shared": "^0.0.0",
     "@azure/functions": "^4.17.1",
     "drizzle-orm": "^0.45.4"
