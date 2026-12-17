@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MAX_RATINGS_CSV_BYTES } from '@afi/shared/schemas';
 import { adminApi } from '../adminApi';
 import { useUnsavedChanges } from '../hooks';
@@ -17,6 +17,8 @@ const issueColumns = [
 export default function RatingsImport() {
   const navigate = useNavigate();
   const toast = useToast();
+  const [params] = useSearchParams();
+  const [chamber, setChamber] = useState(params.get('chamber') === 'senate' ? 'senate' : 'house');
   const [file, setFile] = useState(null);
   const [label, setLabel] = useState('');
   const [note, setNote] = useState('');
@@ -36,6 +38,7 @@ export default function RatingsImport() {
     }
     const form = new FormData();
     form.append('label', label);
+    form.append('chamber', chamber);
     if (note.trim()) form.append('methodologyNote', note);
     form.append('file', file);
     setBusy(true);
@@ -53,7 +56,7 @@ export default function RatingsImport() {
     setBusy(true);
     try {
       await adminApi(`/ratings/periods/${imported.period.id}/publish`, { method: 'POST' });
-      toast('Published. Map colors update within 5 minutes.');
+      toast(chamber === 'senate' ? 'Published. The landing page updates within 10 minutes.' : 'Published. Map colors update within 5 minutes.');
       navigate(`/admin/ratings/${imported.period.id}`);
     } catch (err) {
       toast(err.message, 'error');
@@ -97,16 +100,30 @@ export default function RatingsImport() {
     <>
       <header className="adm-page-head">
         <div>
-          <Link to="/admin/ratings" className="adm-back">&larr; All periods</Link>
-          <h1>Import ratings</h1>
-          <p className="adm-muted">
-            CSV columns: <code>District,Role,Immigration,Economy,Social,Foreign,Aggregate,Adjustment,Final</code>. Districts look
-            like <code>AZ-05</code> or <code>WY-AL</code>. Export an existing period to start from its file.
-          </p>
+          <Link to={`/admin/ratings${chamber === 'senate' ? '?chamber=senate' : ''}`} className="adm-back">&larr; All periods</Link>
+          <h1>Import {chamber === 'senate' ? 'Senate' : 'House'} ratings</h1>
+          {chamber === 'senate' ? (
+            <p className="adm-muted">
+              CSV columns: <code>State,Member,Role,Immigration,Economy,Social,Foreign,Aggregate,Adjustment,Final</code>.{' '}
+              <code>State</code> is the two-letter code and <code>Member</code> the senator&rsquo;s name as Congress.gov lists it
+              (e.g. <code>Ted Cruz</code>). Export an existing period to start from its file.
+            </p>
+          ) : (
+            <p className="adm-muted">
+              CSV columns: <code>District,Role,Immigration,Economy,Social,Foreign,Aggregate,Adjustment,Final</code>. Districts look
+              like <code>AZ-05</code> or <code>WY-AL</code>. Export an existing period to start from its file.
+            </p>
+          )}
         </div>
       </header>
 
       <form className="adm-form adm-form-narrow" onSubmit={submit}>
+        <FormField id="chamber" label="Chamber">
+          <select id="chamber" value={chamber} onChange={(e) => setChamber(e.target.value)}>
+            <option value="house">U.S. House</option>
+            <option value="senate">U.S. Senate</option>
+          </select>
+        </FormField>
         <FormField id="file" label="CSV file">
           <input id="file" type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </FormField>

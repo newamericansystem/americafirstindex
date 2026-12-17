@@ -109,7 +109,7 @@ describe('ratings admin', () => {
     expect(detail.preview.changes.finalChanged).toHaveLength(1);
     expect(detail.rows).toHaveLength(219);
     expect(detail.rows.find((r: { distKey: string }) => r.distKey === 'AZ-5')).toEqual({
-      distKey: 'AZ-5', bioguideId: 'B001302', role: 'Freedom Caucus former chair',
+      distKey: 'AZ-5', bioguideId: 'B001302', memberName: null, role: 'Freedom Caucus former chair',
       immigration: 95, economy: 80, social: 92, foreign: 80, aggregate: 0.8675, adjustment: -0.2, final: 0.6675,
     });
   });

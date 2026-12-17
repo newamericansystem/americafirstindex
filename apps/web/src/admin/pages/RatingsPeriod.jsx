@@ -11,12 +11,16 @@ import { useToast } from '../components/Toast';
 const score = (v) => (v == null ? '—' : v);
 const decimal = (v) => (v == null ? '—' : v.toFixed(4));
 const distOrder = (r) => {
-  const [state, n] = r.distKey.split('-');
+  const [state, n = ''] = r.distKey.split('-');
   return `${state}-${n.padStart(2, '0')}`;
 };
 
-const columns = [
-  { key: 'distKey', label: 'District', sortValue: distOrder },
+const seatColumn = (chamber) =>
+  chamber === 'senate'
+    ? { key: 'distKey', label: 'Senator', render: (r) => `${r.distKey.slice(0, 2)} · ${r.memberName ?? r.distKey}`, sortValue: (r) => r.distKey }
+    : { key: 'distKey', label: 'District', sortValue: distOrder };
+
+const scoreColumns = [
   { key: 'role', label: 'Role' },
   { key: 'immigration', label: 'Immigration', render: (r) => score(r.immigration) },
   { key: 'economy', label: 'Economy', render: (r) => score(r.economy) },
@@ -27,6 +31,7 @@ const columns = [
   { key: 'final', label: 'Final', render: (r) => decimal(r.final) },
   { key: 'bioguideId', label: 'Member', render: (r) => r.bioguideId ?? <span className="adm-muted">none</span> },
 ];
+const columnsFor = (chamber) => [seatColumn(chamber), ...scoreColumns];
 
 export default function RatingsPeriod() {
   const { id } = useParams();
@@ -58,7 +63,7 @@ export default function RatingsPeriod() {
 
   async function exportCsv() {
     try {
-      await download(`/ratings/periods/${id}/export.csv`, 'house-ratings.csv');
+      await download(`/ratings/periods/${id}/export.csv`, `${data?.period?.chamber ?? 'house'}-ratings.csv`);
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -80,10 +85,10 @@ export default function RatingsPeriod() {
     <>
       <header className="adm-page-head">
         <div>
-          <Link to="/admin/ratings" className="adm-back">&larr; All periods</Link>
+          <Link to={`/admin/ratings${period.chamber === 'senate' ? '?chamber=senate' : ''}`} className="adm-back">&larr; All periods</Link>
           <h1>{period.label}</h1>
           <p className="adm-muted">
-            <StatusBadge status={period.status} /> {period.rowCount} districts · imported {formatDateTime(period.createdAt)}
+            <StatusBadge status={period.status} /> {period.rowCount} {period.chamber === 'senate' ? 'senators' : 'districts'} · imported {formatDateTime(period.createdAt)}
             {period.createdBy ? ` by ${period.createdBy}` : ''}
             {period.sourceFilename ? ` from ${period.sourceFilename}` : ''}
             {period.publishedAt ? ` · published ${formatDateTime(period.publishedAt)}` : ''}
@@ -100,7 +105,7 @@ export default function RatingsPeriod() {
       {draft && <DiffTable preview={preview} />}
 
       <h2>All ratings</h2>
-      <Table columns={columns} rows={rows} rowKey={(r) => r.distKey} initialSort={{ key: 'distKey', dir: 1 }} />
+      <Table columns={columnsFor(period.chamber)} rows={rows} rowKey={(r) => r.distKey} initialSort={{ key: 'distKey', dir: 1 }} />
 
       {confirm && (
         <ConfirmDialog

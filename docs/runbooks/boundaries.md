@@ -25,8 +25,9 @@ GitHub deploy identity, which has Storage Blob Data Contributor).
 | `load-all [--states TX,WY]` | `load` for `state`, `cd`, `sldu`, `sldl`, `county`, `vtd` in that order. `state` and `county` always load nationwide |
 | `build-zips [--states TX,WY]` | Rebuilds the zip crosswalk from the Census ZCTA file: share of each zip's area in each boundary (shares under 0.5% dropped) |
 | `publish-tiles` | Exports every type, runs tippecanoe (Docker, `afi-tippecanoe:2.79.0`, built from the pinned tag on first use), uploads `tiles/boundaries/<hash>.pmtiles` to the `media` container if new, and updates `map.tiles` |
-| `publish-basemap [--build YYYYMMDD] [--bbox ...] [--maxzoom N]` | Extracts the U.S. from a Protomaps daily build, uploads it with fonts and sprites, and updates `map.basemap` |
+| `publish-basemap [--build YYYYMMDD] [--bbox=W,S,E,N] [--maxzoom N]` | Extracts the U.S. from a Protomaps daily build, uploads it with fonts and sprites, and updates `map.basemap` |
 | `verify [--states TX,WY] [--skip-openstates]` | Counts, member/district agreement, zip coverage, tile counts, and the per-state check points (below). Exits non-zero on any failure |
+| `sld-name-map [--states TX,NH]` | Matches Open States' current legislators' district names to loaded `sldu`/`sldl` boundaries (as the weekly `syncStateLegislators` job does) and writes `data/raw/sld-name-map-report.json`: per state the unmatched `overrideKey`s, boundaries no legislator claims, and overrides that point at missing boundaries. Fix mismatches in `data/boundaries/sld-overrides.json` |
 | `fetch [--type T] [--states ...] --record-checksums` | Downloads and pins checksums without loading |
 | `inspect <file> [--entry regex] [--srid N]` | Prints a source file's coordinate system, feature count, and fields (no database) |
 

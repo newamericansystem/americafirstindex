@@ -1,0 +1,334 @@
+/* Endorsed-race carousel and member / endorsed panels (moved from the legacy EndorsedMap page). */
+.map-panel{
+  width:100%;border-bottom:1px solid var(--gold-rule);
+  padding:1.25rem 1.5rem 1rem;
+  background:var(--bg-card);overflow:hidden;
+}
+
+/* ===== CAROUSEL HEADER ===== */
+.mp-carousel-header{
+  display:flex;align-items:baseline;gap:1rem;margin-bottom:.75rem;
+}
+.mp-carousel-header h3{
+  font-family:'Playfair Display',serif;font-weight:900;
+  font-size:1.1rem;color:var(--gold-white);white-space:nowrap;
+}
+.mp-carousel-header .mp-sub{
+  font-size:.8rem;color:var(--text-soft);line-height:1.5;margin:0;
+}
+
+/* ===== CAROUSEL SCROLL AREA ===== */
+.mp-scroll-area{overflow:hidden}
+.mp-track{
+  display:flex;gap:1rem;width:max-content;
+}
+.mp-track.revolving{
+  animation:carousel-scroll linear infinite;
+}
+.mp-track.revolving:hover{
+  animation-play-state:paused;
+}
+
+@keyframes carousel-scroll{
+  from{transform:translateX(0)}
+  to{transform:translateX(-50%)}
+}
+
+/* ===== CANDIDATE CARDS (horizontal carousel) ===== */
+.mp-card{
+  flex-shrink:0;width:260px;
+  background:var(--bg-up);border:1px solid var(--gold-rule);
+  padding:1rem;cursor:pointer;transition:all .3s;position:relative;
+}
+.mp-card:hover{border-color:rgba(212,173,82,.35);background:var(--bg-up)}
+.mp-card.active{border-color:var(--gold);background:rgba(212,173,82,.05)}
+.mp-card.active::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gold);
+}
+.mp-card h4{
+  font-family:'Playfair Display',serif;font-weight:900;
+  font-size:.95rem;color:var(--gold-white);margin-bottom:.1rem;
+}
+.mp-card .mp-dist{
+  font-weight:700;font-size:.55rem;letter-spacing:2px;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:.3rem;
+}
+.mp-card .mp-desc{font-size:.8rem;color:var(--text-soft);line-height:1.45}
+.mp-badge{
+  display:inline-block;font-weight:800;font-size:.5rem;letter-spacing:2px;
+  text-transform:uppercase;padding:.2rem .5rem;margin-top:.4rem;
+}
+.mp-badge.won{background:rgba(92,200,64,.08);color:var(--green);border:1px solid rgba(92,200,64,.2)}
+.mp-badge.act{background:rgba(232,80,62,.08);color:var(--red);border:1px solid rgba(232,80,62,.2)}
+
+/* ===== MAP CONTROLS ===== */
+.mp-card-inner{
+  display:flex;gap:.75rem;align-items:flex-start;
+}
+.mp-photo{
+  flex-shrink:0;
+  width:56px;height:56px;
+  border-radius:4px;
+  object-fit:cover;
+  border:1px solid var(--gold-rule);
+  background:var(--bg-up);
+}
+.mp-card-text{flex:1;min-width:0}
+.mp-party-badge{
+  font-size:.45rem;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;
+  padding:.15rem .35rem;border-radius:2px;
+}
+.mp-party-badge.pb-rep{color:#e84040;background:rgba(232,64,64,.08);border:1px solid rgba(232,64,64,.2)}
+.mp-party-badge.pb-dem{color:#4070e8;background:rgba(64,112,232,.08);border:1px solid rgba(64,112,232,.2)}
+.mp-party-badge.pb-ind{color:var(--text-dim);background:rgba(212,173,82,.06);border:1px solid var(--gold-rule)}
+
+/* ===== CAROUSEL SKELETON ===== */
+.mp-card-skeleton{pointer-events:none;cursor:default}
+.mp-sk-photo{
+  width:56px;height:56px;border-radius:4px;
+  background:var(--gold-rule);
+  animation:sk-pulse 1.4s ease-in-out infinite;
+}
+.mp-sk-line{
+  height:.55rem;border-radius:3px;
+  background:var(--gold-rule);
+  animation:sk-pulse 1.4s ease-in-out infinite;
+  margin-bottom:.45rem;
+}
+.mp-sk-name{width:70%;margin-top:.1rem}
+.mp-sk-dist{width:50%;animation-delay:.1s}
+.mp-sk-desc{width:85%;animation-delay:.2s}
+@keyframes sk-pulse{
+  0%,100%{opacity:.35}50%{opacity:.7}
+}
+
+/* ===== CANDIDATE VIEW OVERLAY ===== */
+.cv-backdrop{
+  position:fixed;inset:0;z-index:1000;
+  background:rgba(15,13,8,.72);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;
+  padding:1.5rem;
+  animation:cv-fade-in .2s ease;
+}
+@keyframes cv-fade-in{
+  from{opacity:0}to{opacity:1}
+}
+
+.cv-panel{
+  position:relative;
+  width:100%;max-width:520px;
+  background:var(--bg-card);
+  border:1px solid var(--gold);
+  padding:2.25rem 2rem 2rem;
+  overflow:hidden;
+  box-shadow:0 0 60px rgba(212,173,82,.1),0 20px 60px rgba(0,0,0,.6);
+  animation:cv-slide-up .28s cubic-bezier(.16,1,.3,1);
+}
+@keyframes cv-slide-up{
+  from{opacity:0;transform:translateY(22px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+.cv-accent{
+  position:absolute;left:0;top:0;bottom:0;width:4px;
+  background:var(--gold);
+}
+
+.cv-close{
+  position:absolute;top:.75rem;right:.75rem;
+  background:transparent;border:1px solid var(--gold-rule);
+  color:var(--text-soft);
+  width:28px;height:28px;
+  font-size:1.2rem;line-height:1;
+  cursor:pointer;transition:all .2s;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Source Serif 4',serif;
+}
+.cv-close:hover{
+  border-color:var(--gold);color:var(--gold);
+  background:rgba(212,173,82,.06);
+}
+
+.cv-body{padding-left:.75rem}
+
+.cv-dist{
+  font-weight:700;font-size:.55rem;letter-spacing:2px;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:.35rem;
+}
+
+.cv-name{
+  font-family:'Playfair Display',serif;font-weight:900;
+  font-size:1.75rem;color:var(--gold-white);
+  line-height:1.1;margin-bottom:.65rem;
+}
+
+.cv-divider{
+  height:1px;background:var(--gold-rule);
+  margin:1.1rem 0;
+}
+
+.cv-bio{
+  font-size:.9rem;color:var(--text-soft);line-height:1.7;
+}
+
+/* ===== CANDIDATE VIEW: LOADING STATE ===== */
+.cv-loading{
+  display:flex;align-items:center;gap:.75rem;padding:2rem;
+  color:var(--text-soft);font-size:.85rem;
+}
+
+/* ===== CANDIDATE VIEW: HEADER ROW WITH PHOTO ===== */
+.cv-header-row{
+  display:flex;gap:1.25rem;align-items:flex-start;margin-bottom:.1rem;
+}
+.cv-photo-col{
+  flex-shrink:0;
+  display:flex;flex-direction:column;align-items:stretch;
+  width:80px;gap:.4rem;
+}
+.cv-photo{
+  width:80px;height:80px;
+  border-radius:4px;
+  object-fit:cover;
+  border:1px solid var(--gold-rule);
+  background:var(--bg-up);
+}
+.cv-role{
+  font-size:.62rem;line-height:1.35;color:var(--text-soft);
+  margin:0;word-break:break-word;
+}
+.cv-header-meta{flex:1;min-width:0}
+
+.cv-final{
+  position:relative;
+  flex-shrink:0;
+  width:72px;height:72px;
+  display:flex;align-items:center;justify-content:center;
+}
+.cv-final-track{stroke:var(--gold-rule)}
+.cv-final-ring{
+  transition:stroke-dashoffset .4s ease;
+}
+.cv-final-pct{
+  position:absolute;
+  font-family:'Playfair Display',serif;font-weight:900;
+  font-size:.85rem;line-height:1;
+  letter-spacing:-0.02em;
+}
+
+/* ===== CANDIDATE VIEW: LEGISLATION ===== */
+.cv-leg-section{margin-top:.25rem}
+.cv-leg-title{
+  font-weight:700;font-size:.55rem;letter-spacing:3px;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:.75rem;
+}
+.cv-leg-loading{
+  display:flex;align-items:center;gap:.5rem;
+  color:var(--text-soft);font-size:.8rem;padding:.5rem 0;
+}
+.cv-leg-empty{
+  font-size:.8rem;color:var(--text-ghost);font-style:italic;
+}
+.cv-leg-list{
+  list-style:none;margin:0;padding:0;
+  max-height:220px;overflow-y:auto;
+  display:flex;flex-direction:column;gap:.6rem;
+  padding-right:.25rem;
+}
+.cv-leg-list::-webkit-scrollbar{width:4px}
+.cv-leg-list::-webkit-scrollbar-track{background:var(--bg-up)}
+.cv-leg-list::-webkit-scrollbar-thumb{background:var(--gold-rule);border-radius:2px}
+.cv-leg-item{
+  padding:.6rem .75rem;
+  background:var(--bg-up);
+  border:1px solid var(--gold-rule);
+  border-radius:3px;
+}
+.cv-leg-meta{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:.25rem;gap:.5rem;
+}
+.cv-leg-num{
+  font-weight:800;font-size:.5rem;letter-spacing:2px;text-transform:uppercase;
+  color:var(--gold);
+}
+.cv-leg-date{
+  font-size:.5rem;color:var(--text-ghost);white-space:nowrap;
+}
+.cv-leg-link{
+  font-size:.78rem;color:var(--text-soft);line-height:1.45;
+  text-decoration:none;display:block;
+}
+a.cv-leg-link:hover{color:var(--gold);text-decoration:underline}
+
+/* ===== SPINNER ===== */
+.cv-spinner{
+  display:inline-block;
+  width:14px;height:14px;flex-shrink:0;
+  border:2px solid var(--gold-rule);
+  border-top-color:var(--gold);
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== FOOTER ===== */
+.ev-panel{
+  position:relative;
+  width:100%;max-width:960px;
+  max-height:min(90vh, 720px);
+  background:var(--bg-card);
+  border:1px solid var(--gold);
+  padding:2.25rem 2rem 2rem;
+  overflow:auto;
+  box-shadow:0 0 60px rgba(212,173,82,.1),0 20px 60px rgba(0,0,0,.6);
+  animation:cv-slide-up .28s cubic-bezier(.16,1,.3,1);
+}
+.ev-columns{
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  gap:0;
+  align-items:start;
+  padding-left:.75rem;
+}
+.ev-col{min-width:0;padding:0 .5rem}
+.ev-col-endorsed{padding-right:1.25rem}
+.ev-col-incumbent{padding-left:1.25rem}
+.ev-col-label{
+  font-weight:700;font-size:.55rem;letter-spacing:3px;text-transform:uppercase;
+  color:var(--text-dim);margin:0 0 1rem;
+}
+.ev-divider-v{
+  width:1px;align-self:stretch;
+  background:var(--gold-rule);
+  min-height:12rem;
+}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:768px){
+  .map-panel{padding:1rem}
+  .mp-carousel-header{flex-direction:column;gap:.25rem}
+  .mp-scroll-area{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .mp-track.revolving{animation:none}
+  .mp-track{width:max-content}
+  .mp-card{width:220px}
+  .map-main{min-height:350px}
+  .ev-panel{padding:1.75rem 1.25rem 1.5rem;max-height:90vh}
+  .ev-columns{
+    grid-template-columns:1fr;
+    gap:1.25rem;
+  }
+  .ev-col-endorsed,.ev-col-incumbent{padding:0}
+  .ev-divider-v{
+    width:100%;height:1px;min-height:0;
+  }
+}
+
+/* ===== DISTRICT PANEL (non-congressional boundaries) ===== */
+.dp-list{list-style:none;display:flex;flex-direction:column;gap:.75rem;margin-top:.5rem}
+.dp-person{display:flex;gap:.75rem;align-items:flex-start;color:var(--gold-white);font-size:1rem}
+.dp-person img{width:56px;height:68px;object-fit:cover;border-radius:4px;border:1px solid var(--gold-rule)}
+.dp-links{display:flex;gap:.75rem;margin-top:.25rem}
+.dp-links a{color:var(--gold)}

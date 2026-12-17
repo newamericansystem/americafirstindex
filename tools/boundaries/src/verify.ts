@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { HOUSE_SEATS, STATE_NAMES, toMapDistKey, type BoundaryType } from '@afi/shared';
+import { HOUSE_SEATS, sameDistrict, STATE_NAMES, toMapDistKey, type BoundaryType } from '@afi/shared';
 import { REPO_ROOT, type Context } from './context.ts';
 import { layerCounts, readArchive } from './pmtiles.ts';
 import { getSetting, VERSION_KEY } from './settings.ts';
@@ -41,23 +41,7 @@ export type VerifyOptions = {
 const KNOWN_CHAMBERS: Record<string, { sldu: number; sldl: number }> = { TX: { sldu: 31, sldl: 150 }, NE: { sldu: 49, sldl: 0 } };
 const NO_LEGISLATIVE_DISTRICTS = ['DC'];
 
-const norm = (s: string) =>
-  s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b0+(\d)/g, '$1');
-
-/** Chamber words TIGER appends to a named district ("8th Suffolk District", "Washington Senatorial District"). */
-const DISTRICT_SUFFIX = / (state )?(senate |house |senatorial |assembly |representative )?district$/;
-
-/**
- * Open States district names vs. our code or name ("9" vs "009"; "Strafford 9" vs "State House District Strafford 09";
- * "8th Suffolk" vs "8th Suffolk District"). Idaho elects two House members per district as seats "19A" and "19B".
- */
-export function sameDistrict(openStates: string, ours: { code: string; name: string }) {
-  const os = norm(openStates);
-  const code = norm(ours.code);
-  const name = norm(ours.name).replace(DISTRICT_SUFFIX, '');
-  if (os === code || name === os || name.endsWith(` ${os}`)) return true;
-  return /^\d+[ab]$/.test(os) && /^\d+$/.test(code) && os.slice(0, -1) === code;
-}
+export { sameDistrict };
 
 type OpenStatesPerson = {
   name: string;

@@ -7,6 +7,7 @@ import { adminActor, requireRole } from '../../plugins/admin-auth.ts';
 import { createRatingsService, toNumber, type RatingPeriod } from '../../services/ratings.ts';
 
 const IdParams = z.object({ id: z.uuid() });
+const ListQuery = z.object({ chamber: z.enum(['house', 'senate']).default('house') });
 
 function toPeriod(p: RatingPeriod, rowCount?: number) {
   const { sourceBlobPath: _private, ...rest } = p;
@@ -17,8 +18,9 @@ const ratingAdminRoutes: FastifyPluginAsync = async (app) => {
   const editor = requireRole('Editor');
   const service = createRatingsService({ db: app.db, media: app.media });
 
-  app.get('/ratings/periods', editor, async () => {
-    const rows = await service.listPeriodsWithCounts('house');
+  app.get('/ratings/periods', editor, async (req) => {
+    const { chamber } = ListQuery.parse(req.query);
+    const rows = await service.listPeriodsWithCounts(chamber);
     return { items: rows.map(({ period, rowCount }) => toPeriod(period, rowCount)) };
   });
 
@@ -28,13 +30,14 @@ const ratingAdminRoutes: FastifyPluginAsync = async (app) => {
       tooLargeMessage: 'CSV files must be 2 MB or smaller',
     });
     if (!file) throw badRequest('Attach the ratings CSV in the "file" field');
-    const { label, methodologyNote } = RatingsImportFields.parse(fields);
+    const { label, methodologyNote, chamber } = RatingsImportFields.parse(fields);
 
     const result = await service.importRatingsCsv({
       text: file.buffer.toString('utf8'),
       filename: file.filename,
       label,
       methodologyNote,
+      chamber,
       actor: adminActor(req),
     });
     if (!result.ok) {
@@ -57,6 +60,7 @@ const ratingAdminRoutes: FastifyPluginAsync = async (app) => {
       preview: await service.preview(id),
       rows: rows.map((r) => ({
         distKey: r.distKey,
+        memberName: r.memberName,
         bioguideId: r.bioguideId,
         role: r.roleLabel,
         immigration: r.immigration,
@@ -88,7 +92,7 @@ const ratingAdminRoutes: FastifyPluginAsync = async (app) => {
     const slug = period.label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'ratings';
     reply
       .header('content-type', 'text/csv; charset=utf-8')
-      .header('content-disposition', `attachment; filename="house-ratings-${slug}.csv"`);
+      .header('content-disposition', `attachment; filename="${period.chamber}-ratings-${slug}.csv"`);
     return csv;
   });
 };

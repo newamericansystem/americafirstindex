@@ -90,3 +90,31 @@ describe('parseRatingsCsv', () => {
     expect(rows.map((r) => r.distKey)).toEqual(['TX-5', 'TX-7']);
   });
 });
+
+describe('parseRatingsCsv (senate)', () => {
+  it('keys rows by state and member and ignores a District column', () => {
+    const { rows, errors, warnings } = parseRatingsCsv(
+      'State,Member,District,Final\ntx,Ted Cruz,,0.9\nTX,"José Smith, Jr.",,0.45\n',
+      { chamber: 'senate' },
+    );
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([{ line: 1, message: 'Unknown column "District" ignored' }]);
+    expect(rows.map((r) => [r.distKey, r.state, r.member, r.final])).toEqual([
+      ['TX-S-ted-cruz', 'TX', 'Ted Cruz', 0.9],
+      ['TX-S-jose-smith-jr', 'TX', 'José Smith, Jr.', 0.45],
+    ]);
+  });
+
+  it('requires State and Member and rejects bad states and duplicates', () => {
+    expect(parseRatingsCsv('District,Final\nTX-1,0.5\n', { chamber: 'senate' }).errors.map((e) => e.message)).toEqual([
+      'Missing required column "State"',
+      'Missing required column "Member"',
+    ]);
+    const { errors } = parseRatingsCsv('State,Member,Final\nZZ,A,0.5\nTX,,0.5\nTX,A B,0.5\nTX,a b,0.6\n', { chamber: 'senate' });
+    expect(errors.map((e) => [e.line, e.message])).toEqual([
+      [2, 'Invalid state "ZZ"'],
+      [3, 'Member is required'],
+      [5, 'Duplicate member TX-S-a-b (first on line 4)'],
+    ]);
+  });
+});

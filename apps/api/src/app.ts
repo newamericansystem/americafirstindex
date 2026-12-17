@@ -15,6 +15,7 @@ import lookupRoutes from './routes/lookup.ts';
 import boundaryRoutes from './routes/boundaries.ts';
 import authRoutes from './routes/auth.ts';
 import meRoutes from './routes/me.ts';
+import myDistrictRoutes from './routes/my-district.ts';
 import adminRoutes from './routes/admin/index.ts';
 import userAuthPlugin from './plugins/user-auth.ts';
 import { createMailer, type Mailer } from './services/mailer.ts';
@@ -122,6 +123,7 @@ export async function buildApp({
   await app.register(boundaryRoutes);
   await app.register(authRoutes);
   await app.register(meRoutes);
+  await app.register(myDistrictRoutes);
   await app.register(adminRoutes, { prefix: '/v1/admin', verify: adminVerifier(config, adminJwks) });
 
   return app;

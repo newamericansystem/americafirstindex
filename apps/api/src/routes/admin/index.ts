@@ -8,6 +8,7 @@ import endorsementAdminRoutes from './endorsements.ts';
 import ratingAdminRoutes from './ratings.ts';
 import auditAdminRoutes from './audit.ts';
 import userAdminRoutes from './users.ts';
+import localOfficialAdminRoutes from './local-officials.ts';
 
 /** Everything under `/v1/admin`: bearer-token auth, role checks, no caching, no cookies. */
 const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = async (app, { verify }) => {
@@ -44,6 +45,7 @@ const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = a
   await app.register(ratingAdminRoutes);
   await app.register(auditAdminRoutes);
   await app.register(userAdminRoutes);
+  await app.register(localOfficialAdminRoutes);
 };
 
 export default adminRoutes;

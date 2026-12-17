@@ -14,7 +14,8 @@ const MAX_UNKNOWN_IDS = 10_000;
 
 type MemberRow = typeof members.$inferSelect;
 
-function toResponse(m: MemberRow) {
+/** The public member shape, also used by `/v1/my-district`. */
+export function toResponse(m: MemberRow) {
   return {
     bioguideId: m.bioguideId,
     name: m.fullName,

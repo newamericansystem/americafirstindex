@@ -6,6 +6,7 @@ import { publishBasemap } from './basemap.ts';
 import { defaultContext } from './context.ts';
 import { inspectFile } from './inspect.ts';
 import { fetchSources, loadAll, loadType } from './load.ts';
+import { sldNameMap } from './sld-name-map.ts';
 import { publishTiles } from './tiles.ts';
 import { verify } from './verify.ts';
 import { buildZips } from './zips.ts';
@@ -18,6 +19,7 @@ const USAGE = `usage: npm run boundaries -- <command> [options]
   publish-tiles
   publish-basemap [--build YYYYMMDD] [--bbox minLon,minLat,maxLon,maxLat] [--maxzoom N]
   verify [--states TX,WY] [--skip-openstates]
+  sld-name-map [--states NH,VT,MA]                       pair Open States district names with sldu/sldl boundaries
   fetch [--type <type>] [--states TX,WY] --record-checksums   download and checksum without loading
   inspect <file.zip|file.geojson> [--entry <regex>] [--srid N]  list a source file's fields (no database)
 
@@ -103,6 +105,9 @@ async function main() {
         if (!result.ok) process.exitCode = 1;
         break;
       }
+      case 'sld-name-map':
+        await sldNameMap(ctx, { states });
+        break;
       case 'fetch':
         await fetchSources(ctx, { states, recordChecksums, types: values.type ? [parseType(values.type)] : undefined });
         break;

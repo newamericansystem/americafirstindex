@@ -3,9 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { STATE_NAMES } from '@afi/shared';
 import { EndorsementCreate, OFFICE_LEVELS, RACE_STATUSES } from '@afi/shared/schemas';
 import { api } from '../../lib/api';
-import EndorsedView from '../../pages/EndorsedMap/EndorsedView';
-import CandidateView from '../../pages/EndorsedMap/CandidateView';
-import '../../pages/EndorsedMap/EndorsedMap.css';
+import EndorsedView from '../../components/districts/EndorsedView';
+import CandidateView from '../../components/districts/CandidateView';
 import { adminApi } from '../adminApi';
 import { formatDateTime, useAsync, useUnsavedChanges } from '../hooks';
 import ConfirmDialog, { UnsavedChangesDialog } from '../components/ConfirmDialog';
@@ -112,6 +111,28 @@ function validate(form) {
 
 const uiStatus = (s) => (s === 'active' ? 'active' : s === 'won_primary' || s === 'won_general' ? 'won' : null);
 
+/**
+ * The loaded state legislative districts for a State Senate / State House endorsement, `[{ key, code, name }]`, so
+ * the district typed matches what the landing page shows (`/v1/my-district` matches the code or the key).
+ */
+function useLegislativeDistricts(officeLevel, state) {
+  const type = officeLevel === 'state_senate' ? 'sldu' : officeLevel === 'state_house' ? 'sldl' : null;
+  const [list, setList] = useState(null);
+  useEffect(() => {
+    setList(null);
+    if (!type || !state) return;
+    let active = true;
+    api(`/v1/boundaries?type=${type}&state=${encodeURIComponent(state)}`).then(
+      (r) => active && setList(r.boundaries),
+      () => active && setList([]),
+    );
+    return () => {
+      active = false;
+    };
+  }, [type, state]);
+  return list;
+}
+
 /** House districts on the public map, by state: { TX: [1, 2, ...] }. */
 function useMapDistricts() {
   const [byState, setByState] = useState(null);
@@ -190,6 +211,7 @@ export default function EndorsementEdit() {
   }, [goTo, navigate]);
 
   const districts = useMapDistricts();
+  const legDistricts = useLegislativeDistricts(form.officeLevel, form.state);
   const house = form.officeLevel === 'us_house';
   const stateDistricts = districts?.[form.state] ?? [];
   const incumbent = useIncumbent(house ? payload.distKey : null, record);
@@ -376,8 +398,26 @@ export default function EndorsementEdit() {
               </FormField>
             ) : (
               !STATEWIDE.includes(form.officeLevel) && (
-                <FormField id="district" label="District" hint="Optional, e.g. 121" error={errors.district}>
-                  <input id="district" value={form.district} onChange={(e) => set('district', e.target.value)} maxLength={20} />
+                <FormField
+                  id="district"
+                  label="District"
+                  hint={legDistricts?.length ? 'Pick from the list or type the district, e.g. 121' : 'Optional, e.g. 121'}
+                  error={errors.district}
+                >
+                  <input
+                    id="district"
+                    value={form.district}
+                    onChange={(e) => set('district', e.target.value)}
+                    maxLength={20}
+                    list={legDistricts?.length ? 'leg-districts' : undefined}
+                  />
+                  {legDistricts?.length > 0 && (
+                    <datalist id="leg-districts">
+                      {legDistricts.map((d) => (
+                        <option key={d.key} value={d.code}>{d.name}</option>
+                      ))}
+                    </datalist>
+                  )}
                 </FormField>
               )
             )}
