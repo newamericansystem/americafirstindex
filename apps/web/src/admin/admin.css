@@ -191,3 +191,7 @@ a.adm-stat:hover{border-color:var(--gold-dim)}
   .adm-preview{position:static}
   .adm-form fieldset{grid-template-columns:1fr}
 }
+.adm-grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}
+.adm-grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem}
+.adm-grid-3 .adm-card,.adm-grid-2 .adm-card{margin:0}
+.adm-qr img{display:block;background:#fff;margin:.75rem 0}

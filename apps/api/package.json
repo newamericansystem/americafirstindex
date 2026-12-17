@@ -10,15 +10,18 @@
     "test": "vitest run",
     "db:generate": "npm run db:generate -w @afi/db",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
-    "seed:legacy": "tsx --env-file-if-exists=.env scripts/seed-legacy-content.ts"
+    "seed:legacy": "tsx --env-file-if-exists=.env scripts/seed-legacy-content.ts",
+    "seed:placeholder-policies": "tsx --env-file-if-exists=.env scripts/seed-placeholder-policies.ts"
   },
   "dependencies": {
     "@afi/congress": "^0.0.0",
     "@afi/db": "^0.0.0",
+    "@afi/email": "^0.0.0",
     "@afi/shared": "^0.0.0",
     "@azure/identity": "^4.14.1",
     "@azure/monitor-opentelemetry": "^1.21.0",
     "@azure/storage-blob": "^12.34.0",
+    "@azure/storage-queue": "^12.32.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.0",

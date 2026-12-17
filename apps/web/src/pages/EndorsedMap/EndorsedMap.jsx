@@ -10,7 +10,7 @@ import {
 import { loadEndorsements } from '../../data/endorsements';
 import { useConfig } from '../../lib/config';
 import LocationPrompt from '../../components/LocationPrompt';
-import logoSrc from '../../assets/logo.jpg';
+import SiteHeader from '../../components/SiteHeader/SiteHeader';
 import CandidateCarousel from './CandidateCarousel';
 import CandidateView from './CandidateView';
 import EndorsedView from './EndorsedView';
@@ -694,15 +694,7 @@ export default function EndorsedMap() {
   return (
     <div className="em-page">
       <div className="em-page-inner">
-        <header className="hdr">
-          <a href="/" className="hdr-left">
-            <img src={logoSrc} alt="America First Index" />
-            <span>America First Index</span>
-          </a>
-          <div className="hdr-right">
-            <a href="/" className="hdr-back">&larr; Home</a>
-          </div>
-        </header>
+        <SiteHeader />
 
         <section className="title-sec">
           <p className="lbl">Endorsed Candidates</p>

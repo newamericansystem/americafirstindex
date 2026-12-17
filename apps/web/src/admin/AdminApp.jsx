@@ -14,6 +14,8 @@ import RatingsList from './pages/RatingsList';
 import RatingsImport from './pages/RatingsImport';
 import RatingsPeriod from './pages/RatingsPeriod';
 import AuditLog from './pages/AuditLog';
+import Subscribers from './pages/Subscribers';
+import EventQr from './pages/EventQr';
 import './admin.css';
 
 /** Lets MSAL return to the page that started sign-in through the router instead of a full reload. */
@@ -97,6 +99,8 @@ function SignedInAdmin() {
             <Route path="ratings/import" element={<RequireRole admin={admin} roles={editor}><RatingsImport /></RequireRole>} />
             <Route path="ratings/:id" element={<RequireRole admin={admin} roles={editor}><RatingsPeriod /></RequireRole>} />
             <Route path="audit" element={<RequireRole admin={admin} roles={['Admin']}><AuditLog /></RequireRole>} />
+            <Route path="subscribers" element={<RequireRole admin={admin} roles={['Admin']}><Subscribers /></RequireRole>} />
+            <Route path="event-qr" element={<EventQr />} />
             <Route path="auth" element={<Navigate to="/admin" replace />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>

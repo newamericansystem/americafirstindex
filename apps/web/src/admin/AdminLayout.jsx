@@ -6,6 +6,8 @@ const NAV = [
   { to: '/admin', label: 'Dashboard', end: true },
   { to: '/admin/endorsements', label: 'Endorsements', roles: ['Editor'] },
   { to: '/admin/ratings', label: 'Ratings', roles: ['Editor'] },
+  { to: '/admin/subscribers', label: 'Subscribers', roles: ['Admin'] },
+  { to: '/admin/event-qr', label: 'Event QR code' },
   { to: '/admin/audit', label: 'Audit log', roles: ['Admin'] },
 ];
 

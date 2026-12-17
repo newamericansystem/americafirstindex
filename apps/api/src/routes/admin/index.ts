@@ -7,6 +7,7 @@ import { currentPeriod } from '../../services/ratings.ts';
 import endorsementAdminRoutes from './endorsements.ts';
 import ratingAdminRoutes from './ratings.ts';
 import auditAdminRoutes from './audit.ts';
+import userAdminRoutes from './users.ts';
 
 /** Everything under `/v1/admin`: bearer-token auth, role checks, no caching, no cookies. */
 const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = async (app, { verify }) => {
@@ -42,6 +43,7 @@ const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = a
   await app.register(endorsementAdminRoutes);
   await app.register(ratingAdminRoutes);
   await app.register(auditAdminRoutes);
+  await app.register(userAdminRoutes);
 };
 
 export default adminRoutes;

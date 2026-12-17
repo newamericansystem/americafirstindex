@@ -1,0 +1,207 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`templates > accountDeleted 1`] = `
+"<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>America First Index</title></head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Helvetica,Arial,sans-serif;color:#1a1a1a">
+<div style="display:none;max-height:0;overflow:hidden">Your account was deleted.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:6px">
+<tr><td style="padding:24px 32px 8px;text-align:center;border-bottom:2px solid #c9a227">
+<a href="https://example.org/" style="font-size:18px;font-weight:bold;color:#1a1a1a;text-decoration:none">America First Index</a>
+</td></tr>
+<tr><td style="padding:24px 32px;font-size:16px;line-height:1.5">
+<p style="margin:0 0 16px">Your America First Index account and the data stored with it have been deleted.</p>
+<p style="margin:0 0 16px">We keep only a one-way fingerprint of your email address so we never email you again unless you sign up anew.</p>
+<p style="margin:0 0 16px">Changed your mind? You are welcome to join again any time.</p>
+</td></tr>
+<tr><td style="padding:16px 32px 24px;font-size:12px;line-height:1.5;color:#666666;border-top:1px solid #eeeeee">
+<a href="https://example.org/join" style="color:#666666">https://example.org/join</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"
+`;
+
+exports[`templates > accountDeleted 2`] = `
+"Your America First Index account and the data stored with it have been deleted.
+
+We keep only a one-way fingerprint of your email address so we never email you again unless you sign up anew.
+
+Changed your mind? You are welcome to join again any time.
+https://example.org/join"
+`;
+
+exports[`templates > emailChanged (confirm and notice) 1`] = `
+"<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>America First Index</title></head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Helvetica,Arial,sans-serif;color:#1a1a1a">
+<div style="display:none;max-height:0;overflow:hidden">Confirm your new email address.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:6px">
+<tr><td style="padding:24px 32px 8px;text-align:center;border-bottom:2px solid #c9a227">
+<img src="https://media.example.org/media/brand/logo.png" width="48" height="48" alt="" style="display:block;border-radius:50%;margin:0 auto 8px"><a href="https://example.org/" style="font-size:18px;font-weight:bold;color:#1a1a1a;text-decoration:none">America First Index</a>
+</td></tr>
+<tr><td style="padding:24px 32px;font-size:16px;line-height:1.5">
+<p style="margin:0 0 16px">Confirm this address to use it for your America First Index account.</p>
+<p style="margin:24px 0;text-align:center"><a href="https://example.org/auth/verify?token=abc_DEF-123" style="display:inline-block;padding:12px 24px;background:#c9a227;color:#1a1a1a;font-weight:bold;text-decoration:none;border-radius:4px">Confirm new email</a></p>
+<p style="margin:0 0 16px">This link works once and expires in 1 hour. Until you confirm, we keep using your old address.</p>
+<p style="margin:0 0 16px;font-size:13px;color:#666666;word-break:break-all">Or paste this link into your browser:<br><a href="https://example.org/auth/verify?token=abc_DEF-123" style="color:#666666">https://example.org/auth/verify?token=abc_DEF-123</a></p>
+</td></tr>
+<tr><td style="padding:16px 32px 24px;font-size:12px;line-height:1.5;color:#666666;border-top:1px solid #eeeeee">
+You received this email because someone entered this address at America First Index. If that wasn&#39;t you, you can ignore it. <a href="https://example.org/privacy" style="color:#666666">Privacy Policy</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"
+`;
+
+exports[`templates > emailChanged (confirm and notice) 2`] = `
+"Confirm this address to use it for your America First Index account.
+
+Confirm: https://example.org/auth/verify?token=abc_DEF-123
+
+This link works once and expires in 1 hour. Until you confirm, we keep using your old address.
+
+--
+You received this email because someone entered this address at America First Index. If that wasn't you, you can ignore it.
+Privacy Policy: https://example.org/privacy"
+`;
+
+exports[`templates > emailChanged (confirm and notice) 3`] = `
+"<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>America First Index</title></head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Helvetica,Arial,sans-serif;color:#1a1a1a">
+<div style="display:none;max-height:0;overflow:hidden">An email change was requested on your account.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:6px">
+<tr><td style="padding:24px 32px 8px;text-align:center;border-bottom:2px solid #c9a227">
+<img src="https://media.example.org/media/brand/logo.png" width="48" height="48" alt="" style="display:block;border-radius:50%;margin:0 auto 8px"><a href="https://example.org/" style="font-size:18px;font-weight:bold;color:#1a1a1a;text-decoration:none">America First Index</a>
+</td></tr>
+<tr><td style="padding:24px 32px;font-size:16px;line-height:1.5">
+<p style="margin:0 0 16px">Someone asked to change the email address on your America First Index account to p***@example.com.</p>
+<p style="margin:0 0 16px">Nothing changes unless the new address is confirmed. If this wasn’t you, sign in and check your account, or reply to this email.</p>
+<p style="margin:24px 0;text-align:center"><a href="https://example.org/sign-in" style="display:inline-block;padding:12px 24px;background:#c9a227;color:#1a1a1a;font-weight:bold;text-decoration:none;border-radius:4px">Sign in</a></p>
+</td></tr>
+<tr><td style="padding:16px 32px 24px;font-size:12px;line-height:1.5;color:#666666;border-top:1px solid #eeeeee">
+You received this email because someone entered this address at America First Index. If that wasn&#39;t you, you can ignore it. <a href="https://example.org/privacy" style="color:#666666">Privacy Policy</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"
+`;
+
+exports[`templates > emailChanged (confirm and notice) 4`] = `
+"Someone asked to change the email address on your America First Index account to p***@example.com.
+
+Nothing changes unless the new address is confirmed. If this wasn’t you, sign in and check your account, or reply to this email.
+
+Sign in: https://example.org/sign-in
+
+--
+You received this email because someone entered this address at America First Index. If that wasn't you, you can ignore it.
+Privacy Policy: https://example.org/privacy"
+`;
+
+exports[`templates > signInLink 1`] = `
+"<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>America First Index</title></head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Helvetica,Arial,sans-serif;color:#1a1a1a">
+<div style="display:none;max-height:0;overflow:hidden">Your sign-in link. It expires in 15 minutes.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:6px">
+<tr><td style="padding:24px 32px 8px;text-align:center;border-bottom:2px solid #c9a227">
+<img src="https://media.example.org/media/brand/logo.png" width="48" height="48" alt="" style="display:block;border-radius:50%;margin:0 auto 8px"><a href="https://example.org/" style="font-size:18px;font-weight:bold;color:#1a1a1a;text-decoration:none">America First Index</a>
+</td></tr>
+<tr><td style="padding:24px 32px;font-size:16px;line-height:1.5">
+<p style="margin:0 0 16px">Hi,</p>
+<p style="margin:0 0 16px">Use the button below to sign in to America First Index.</p>
+<p style="margin:24px 0;text-align:center"><a href="https://example.org/auth/verify?token=abc_DEF-123" style="display:inline-block;padding:12px 24px;background:#c9a227;color:#1a1a1a;font-weight:bold;text-decoration:none;border-radius:4px">Sign in</a></p>
+<p style="margin:0 0 16px">This link works once and expires in 15 minutes.</p>
+<p style="margin:0 0 16px;font-size:13px;color:#666666;word-break:break-all">Or paste this link into your browser:<br><a href="https://example.org/auth/verify?token=abc_DEF-123" style="color:#666666">https://example.org/auth/verify?token=abc_DEF-123</a></p>
+</td></tr>
+<tr><td style="padding:16px 32px 24px;font-size:12px;line-height:1.5;color:#666666;border-top:1px solid #eeeeee">
+You received this email because someone entered this address at America First Index. If that wasn&#39;t you, you can ignore it. <a href="https://example.org/privacy" style="color:#666666">Privacy Policy</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"
+`;
+
+exports[`templates > signInLink 2`] = `
+"Hi,
+
+Use the button below to sign in to America First Index.
+
+Sign in: https://example.org/auth/verify?token=abc_DEF-123
+
+This link works once and expires in 15 minutes.
+
+--
+You received this email because someone entered this address at America First Index. If that wasn't you, you can ignore it.
+Privacy Policy: https://example.org/privacy"
+`;
+
+exports[`templates > verifySignup 1`] = `
+"<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>America First Index</title></head>
+<body style="margin:0;padding:0;background:#f4f4f4;font-family:Helvetica,Arial,sans-serif;color:#1a1a1a">
+<div style="display:none;max-height:0;overflow:hidden">Confirm your email to finish signing up.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:6px">
+<tr><td style="padding:24px 32px 8px;text-align:center;border-bottom:2px solid #c9a227">
+<img src="https://media.example.org/media/brand/logo.png" width="48" height="48" alt="" style="display:block;border-radius:50%;margin:0 auto 8px"><a href="https://example.org/" style="font-size:18px;font-weight:bold;color:#1a1a1a;text-decoration:none">America First Index</a>
+</td></tr>
+<tr><td style="padding:24px 32px;font-size:16px;line-height:1.5">
+<p style="margin:0 0 16px">Hi Pat,</p>
+<p style="margin:0 0 16px">Thanks for joining America First Index. Please confirm your email address to finish signing up.</p>
+<p style="margin:24px 0;text-align:center"><a href="https://example.org/auth/verify?token=abc_DEF-123" style="display:inline-block;padding:12px 24px;background:#c9a227;color:#1a1a1a;font-weight:bold;text-decoration:none;border-radius:4px">Confirm my email</a></p>
+<p style="margin:0 0 16px">This link works once and expires in 24 hours.</p>
+<p style="margin:0 0 16px;font-size:13px;color:#666666;word-break:break-all">Or paste this link into your browser:<br><a href="https://example.org/auth/verify?token=abc_DEF-123" style="color:#666666">https://example.org/auth/verify?token=abc_DEF-123</a></p>
+</td></tr>
+<tr><td style="padding:16px 32px 24px;font-size:12px;line-height:1.5;color:#666666;border-top:1px solid #eeeeee">
+You received this email because someone entered this address at America First Index. If that wasn&#39;t you, you can ignore it. <a href="https://example.org/privacy" style="color:#666666">Privacy Policy</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"
+`;
+
+exports[`templates > verifySignup 2`] = `
+"Hi Pat,
+
+Thanks for joining America First Index. Please confirm your email address to finish signing up.
+
+Confirm your email: https://example.org/auth/verify?token=abc_DEF-123
+
+This link works once and expires in 24 hours.
+
+--
+You received this email because someone entered this address at America First Index. If that wasn't you, you can ignore it.
+Privacy Policy: https://example.org/privacy"
+`;

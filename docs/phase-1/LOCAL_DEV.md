@@ -53,6 +53,31 @@ the map. For a local street basemap, extract a small area (a few hundred MB):
 `npm run boundaries -- publish-basemap --bbox -98.1,30.1,-97.5,30.5`. Without `AZURE_MAPS_KEY`, address lookups use
 the Census Geocoder only. See `docs/runbooks/boundaries.md` for the full tool reference.
 
+## Volunteer accounts (sign-up and email)
+
+Account emails (sign-up confirmation, sign-in links, email change, deletion notice) go to Mailpit locally:
+`apps/api/.env` has `SMTP_URL=smtp://localhost:1025`, and `MAIL_FROM` is optional there. Open
+http://localhost:8025 to read them. Dev and prod send through Azure Communication Services
+(`ACS_CONNECTION_STRING` and `MAIL_FROM`, both set by the infra).
+
+To try the full flow locally:
+
+1. Load boundaries for at least one state (above), so zip codes resolve.
+2. Seed placeholder Terms and Privacy pages (refuses to run with `APP_ENV=prod`; never overwrites real text):
+   `npm run seed:placeholder-policies -w @afi/api`
+3. Turn on the `signup` flag:
+   `psql postgresql://afi:afi@localhost:5432/afi -c "UPDATE site_settings SET value = jsonb_set(value, '{signup}', 'true') WHERE key = 'feature_flags'"`
+4. Open http://localhost:5173/join, sign up, open the email in Mailpit, and press **Confirm and continue**.
+   `/account` then shows your districts, preferences, data export, and account deletion.
+
+Add `?kiosk=1` to the `/join` URL to test shared-tablet mode (nothing is saved in the browser and the form resets
+after each sign-up), and `?src=<event-slug>` to test event attribution. The admin's **Event QR code** page builds
+these links.
+
+The jobs app runs `cleanupAuth` daily and `reresolveUsers` when the admin's **Subscribers → Re-resolve districts**
+button queues it (Azurite queue `maintenance`, created on first use). Run either locally with
+`npm run job -w @afi/jobs -- cleanupAuth` or `-- reresolveUsers`.
+
 ## Run
 
 ```sh

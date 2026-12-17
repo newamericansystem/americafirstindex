@@ -72,3 +72,6 @@ export function storageTestConfig(overrides: Parameters<typeof testConfig>[0] = 
 export function testApp(overrides: Parameters<typeof testConfig>[0] = {}) {
   return buildApp({ config: testConfig(overrides), logger: false });
 }
+
+/** Headers every unsafe public request needs (see plugins/user-auth.ts). */
+export const CSRF = { 'x-afi-csrf': '1', origin: 'http://localhost:5173' } as const;

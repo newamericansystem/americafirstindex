@@ -39,7 +39,7 @@ describe('GET /v1/config', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       featureFlags: { signup: false, myDistrict: false, articles: false, notifications: false },
-      settings: {},
+      settings: { 'policies.versions': { terms: '2026-12-01', privacy: '2026-12-01' } },
     });
   });
 });

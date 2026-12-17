@@ -7,7 +7,9 @@
     { "route": "/assets/*", "headers": { "cache-control": "public, max-age=31536000, immutable" } },
     { "route": "/geo.json", "headers": { "cache-control": "public, max-age=604800" } },
     { "route": "/index.html", "headers": { "cache-control": "no-cache" } },
-    { "route": "/admin/*", "headers": { "x-robots-tag": "noindex, nofollow", "cache-control": "no-store" } }
+    { "route": "/admin/*", "headers": { "x-robots-tag": "noindex, nofollow", "cache-control": "no-store" } },
+    { "route": "/auth/*", "headers": { "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer", "cache-control": "no-store" } },
+    { "route": "/account", "headers": { "x-robots-tag": "noindex, nofollow" } }
   ],
   "globalHeaders": {
     "x-content-type-options": "nosniff",

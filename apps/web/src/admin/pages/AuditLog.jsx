@@ -51,6 +51,8 @@ export default function AuditLog() {
             <option value="">Any</option>
             <option value="endorsement">Endorsement</option>
             <option value="rating_period">Rating period</option>
+            <option value="user">Subscriber</option>
+            <option value="maintenance">Maintenance</option>
           </select>
         </label>
         <label>

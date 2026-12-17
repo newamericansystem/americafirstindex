@@ -76,3 +76,62 @@ export interface AuditQueryValue {
   cursor?: string;
 }
 export declare const AuditQuery: z.ZodType<AuditQueryValue, unknown>;
+
+export interface AddressValue {
+  line1: string;
+  city?: string;
+  state?: string;
+  zip: string;
+}
+export interface EmailPrefsValue {
+  electionReminders: boolean;
+  actionAlerts: boolean;
+  newsletter: boolean;
+}
+export interface SignupSourceValue {
+  src?: string;
+  utm_source?: string;
+  utm_medium?: string;
+  utm_campaign?: string;
+  referrer_host?: string;
+  kiosk?: boolean;
+}
+export interface LocationFieldsValue {
+  locationToken?: string;
+  zip?: string;
+  address?: AddressValue;
+  selectedCdKey?: string;
+}
+export interface SignupBodyValue extends LocationFieldsValue {
+  email: string;
+  firstName?: string;
+  prefs: EmailPrefsValue;
+  acceptTerms: true;
+  source?: SignupSourceValue;
+  website?: string;
+}
+export interface MePatchBodyValue extends LocationFieldsValue {
+  firstName?: string | null;
+  prefs?: Partial<EmailPrefsValue>;
+}
+export interface AdminUsersQueryValue {
+  email?: string;
+  state?: string;
+  cdKey?: string;
+  status?: 'pending' | 'active';
+  cursor?: string;
+}
+
+export declare const Email: z.ZodType<string, unknown>;
+export declare const Zip: z.ZodType<string, unknown>;
+export declare const CdKey: z.ZodType<string, unknown>;
+export declare const Address: z.ZodType<AddressValue, unknown>;
+export declare const EmailPrefs: z.ZodType<EmailPrefsValue, unknown>;
+export declare const SignupSourceInput: z.ZodType<SignupSourceValue, unknown>;
+export declare const SignupBody: z.ZodType<SignupBodyValue, unknown>;
+export declare const SignInBody: z.ZodType<{ email: string }, unknown>;
+export declare const VerifyBody: z.ZodType<{ token: string }, unknown>;
+export declare const MePatchBody: z.ZodType<MePatchBodyValue, unknown>;
+export declare const EmailChangeBody: z.ZodType<{ newEmail: string }, unknown>;
+export declare const DeleteMeBody: z.ZodType<{ confirm: 'DELETE' }, unknown>;
+export declare const AdminUsersQuery: z.ZodType<AdminUsersQueryValue, unknown>;
