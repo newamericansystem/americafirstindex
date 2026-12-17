@@ -20,7 +20,7 @@ and leave runbooks so the site can be operated without the original builders.
     infra workflow like `session-secret` (create-if-missing) and set it with `ALTER ROLE` in the migrate step.
 - [ ] **Enforce CSP**: switch `content-security-policy-report-only` to `content-security-policy` in
       `staticwebapp.config.json` after confirming no violations in the browser console across all pages (landing page with and without a
-      saved location, Explore mode, news, account, admin login flow). MapLibre needs `worker-src blob:` (added in step 9).
+      saved location, Explore mode, news, account, admin login flow). MapLibre needs `worker-src 'self' blob:` (added in step 9; its worker is a same-origin module file).
 - [ ] **Admin MFA**: **HUMAN** creates an Entra Conditional Access policy requiring MFA for the `afi-admin-spa-prod` and
       `afi-admin-api-prod` apps (requires Entra ID P1; otherwise enable Security Defaults or per-user MFA for staff accounts).
 - [ ] **Dependency and secret scanning**: add `.github/dependabot.yml` (npm weekly for root workspace, GitHub Actions monthly);

@@ -42,7 +42,7 @@
 /* ===== FOOTER ===== */
 .pg-ft{padding:2rem 0;text-align:center;border-top:1px solid var(--gold-rule);margin-top:3rem}
 .pg-ft p{font-size:.5rem;color:var(--text-ghost);letter-spacing:2px;text-transform:uppercase}
-.pg-ft a{color:var(--text-dim);text-decoration:none}
+.pg-ft a{color:var(--text-dim);text-decoration:underline}
 
 /* ===== LANDING PAGE (step 9) ===== */
 .hm-page{font-size:1.0625rem}
@@ -79,6 +79,7 @@
 .hm-carousel{margin-top:1.5rem}
 
 .hm-sections{display:flex;flex-direction:column;gap:2.25rem;margin-top:2rem}
+.hm-sections-pending{min-height:100vh}
 .hm-section{border-top:1px solid var(--gold-rule);padding-top:1.5rem}
 .hm-title{font-family:'Playfair Display',serif;font-weight:900;font-size:clamp(1.4rem,3vw,1.9rem);color:var(--gold-white);margin-bottom:1rem}
 .hm-subtitle{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--gold-white);margin:1.5rem 0 .75rem}

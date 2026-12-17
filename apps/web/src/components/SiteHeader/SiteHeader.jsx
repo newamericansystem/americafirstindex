@@ -17,6 +17,13 @@ export default function SiteHeader() {
         <span>America First Index</span>
       </a>
       <nav className="hdr-right" aria-label="Site">
+        {/* Hidden stand-ins hold the account links' space while the config and session load, so the header doesn't reflow. */}
+        {(configLoading || (signup && loading)) && (
+          <span className="hdr-pending" aria-hidden="true">
+            <span>Sign in</span>
+            <span>Join</span>
+          </span>
+        )}
         {signup && !loading && (user ? (
           <>
             <Link to="/account#location">{user.firstName || 'My District'}</Link>

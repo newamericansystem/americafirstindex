@@ -24,6 +24,8 @@
 }
 .hdr-right a:hover{color:var(--gold-hot)}
 .hdr-right .hdr-join{color:var(--gold)}
+.hdr-pending{display:flex;visibility:hidden}
+.hdr-pending span{font-weight:700;font-size:.6rem;letter-spacing:3px;text-transform:uppercase;margin-left:1.5rem}
 .hdr-back{
   background:var(--gold)!important;
   color:var(--bg)!important;
@@ -32,5 +34,5 @@
 }
 .hdr-back:hover{background:var(--gold-hot)!important}
 @media (max-width:600px){
-  .hdr-right a{margin-left:.9rem;letter-spacing:2px}
+  .hdr-right a,.hdr-pending span{margin-left:.9rem;letter-spacing:2px}
 }

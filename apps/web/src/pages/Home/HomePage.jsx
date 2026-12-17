@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { UNICAMERAL_STATES } from '@afi/shared';
 import { api } from '../../lib/api';
 import { useConfig } from '../../lib/config';
-import { clearLocation, refreshSavedLocation } from '../../lib/location';
+import { clearLocation, peekSavedLocation, refreshSavedLocation } from '../../lib/location';
 import { useSession } from '../../lib/session';
 import { loadEndorsements } from '../../data/endorsements';
 import { loadHouseRatings } from '../../data/congress';
@@ -23,8 +23,11 @@ import {
 } from './sections';
 import './Home.css';
 
-// The map (MapLibre, ~250 kB gzipped) loads after the rest of the page.
-const AfiMap = lazy(() => import('../../components/map/AfiMap'));
+// The map (MapLibre, ~300 kB gzipped) is its own chunk. Its download starts with this module rather than after the
+// config arrives, so the two load in parallel.
+const loadMap = () => import('../../components/map/AfiMap');
+const AfiMap = lazy(loadMap);
+if (typeof window !== 'undefined') loadMap().catch(() => {});
 
 const LEVELS = ['cd', 'sldu', 'sldl', 'county', 'vtd'];
 
@@ -81,7 +84,11 @@ export default function HomePage() {
   const [endorsed, setEndorsed] = useState([]);
   const [loadingEndorsed, setLoadingEndorsed] = useState(true);
   const [ratings, setRatings] = useState(null);
+  const [settledUrl, setSettledUrl] = useState(null);
   const focusSeq = useRef(0);
+  // The location saved in this browser, read once without waiting for the config: while it is being re-resolved the
+  // page keeps its personal layout instead of showing the hero and then swapping it out (a large layout shift).
+  const [peek] = useState(() => (deepType ? null : peekSavedLocation()));
 
   const user = signup ? session.user : null;
   const userHasLocation = Boolean(user?.state);
@@ -115,10 +122,15 @@ export default function HomePage() {
     }
     let active = true;
     api(requestUrl).then(
-      (body) => active && setDistrict(body),
+      (body) => {
+        if (!active) return;
+        setDistrict(body);
+        setSettledUrl(requestUrl);
+      },
       (err) => {
         if (!active) return;
         setDistrict(null);
+        setSettledUrl(requestUrl);
         if (err.code === 'unknown_boundary' && source === 'saved') {
           clearLocation();
           setSaved(null);
@@ -132,7 +144,14 @@ export default function HomePage() {
   }, [requestUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasLocation = Boolean(district);
-  const effectiveMode = hasLocation ? mode : 'explore';
+  // Still finding out whether this visitor has a location we can show.
+  const locationPending =
+    !hasLocation &&
+    !deepKey &&
+    (userHasLocation || Boolean(peek?.keys?.cd)) &&
+    (config.loading || !sessionSettled || (flagOn && (!savedChecked || (requestUrl != null && settledUrl !== requestUrl))));
+  const effectiveMode = hasLocation ? mode : locationPending ? 'personal' : 'explore';
+
 
   // Endorsements (carousel and the endorsed panel) and ratings (map colors) for Explore.
   useEffect(() => {
@@ -188,8 +207,12 @@ export default function HomePage() {
         : null,
     [loc, version],
   );
-  const place = loc ? [districts.county?.name, districts.cd?.key ?? loc.stateName].filter(Boolean).join(' · ') : null;
-  const showPrompt = flagOn && savedChecked && !hasLocation && !userHasLocation && !deepKey && !promptDismissed;
+  const place = loc
+    ? [districts.county?.name, districts.cd?.key ?? loc.stateName].filter(Boolean).join(' · ')
+    : peek
+      ? [peek.names?.county, peek.keys?.cd].filter(Boolean).join(' · ')
+      : null;
+  const showPrompt = flagOn && savedChecked && !locationPending && !hasLocation && !userHasLocation && !deepKey && !promptDismissed;
   const reconfirm = (needsConfirm || user?.needsReconfirm) && flagOn;
   const ready = !config.loading;
 
@@ -199,6 +222,8 @@ export default function HomePage() {
         <SiteHeader />
       </div>
 
+      <main id="main">
+
       {reconfirm && (
         <div className="hm-banner" role="status">
           District maps changed. Please confirm your location.
@@ -206,17 +231,17 @@ export default function HomePage() {
         </div>
       )}
 
-      {hasLocation ? (
+      {hasLocation || locationPending ? (
         <div className="em-page-inner hm-place">
           <p>
-            <span className="hm-place-name">{place}</span>
+            <span className="hm-place-name">{place || '\u00a0'}</span>
             {user ? (
               <Link className="loc-link" to="/account#location">Change location</Link>
             ) : (
               <button type="button" className="loc-link" onClick={changeLocation}>Change location</button>
             )}
           </p>
-          {signup && !user && (
+          {(signup || config.loading) && !user && (
             <Link className="hm-join" to="/join">Get updates for your district &mdash; Join</Link>
           )}
         </div>
@@ -228,7 +253,7 @@ export default function HomePage() {
         )
       )}
 
-      <div className={`hm-map${hasLocation ? ' hm-map-personal' : ''}`}>
+      <div className={`hm-map${hasLocation || locationPending ? ' hm-map-personal' : ''}`}>
         {ready && (
           <Suspense fallback={<div className="map-loading">Loading map&hellip;</div>}>
             <AfiMap
@@ -271,6 +296,8 @@ export default function HomePage() {
           </div>
         )}
 
+        {/* Holds the sections' space so the footer doesn't show and then get pushed down. */}
+        {locationPending && <div className="hm-sections hm-sections-pending" aria-busy="true" />}
         {hasLocation && (
           <div className="hm-sections">
             <RepresentativeSection house={district.federal.house} districtName={districts.cd?.name} />
@@ -282,7 +309,10 @@ export default function HomePage() {
             <BillsSection />
           </div>
         )}
+        </div>
+      </main>
 
+      <div className="em-page-inner">
         <footer className="pg-ft">
           <p>&copy; 2026 America First Index &middot; <a href="/">americafirstindex.us</a></p>
         </footer>
