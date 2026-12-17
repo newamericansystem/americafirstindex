@@ -66,6 +66,7 @@ export declare const EndorsementListQuery: z.ZodType<EndorsementListQueryValue, 
 export interface RatingsImportFieldsValue {
   label: string;
   methodologyNote?: string | null;
+  chamber: 'house' | 'senate';
 }
 export declare const RatingsImportFields: z.ZodType<RatingsImportFieldsValue, unknown>;
 
@@ -135,3 +136,42 @@ export declare const MePatchBody: z.ZodType<MePatchBodyValue, unknown>;
 export declare const EmailChangeBody: z.ZodType<{ newEmail: string }, unknown>;
 export declare const DeleteMeBody: z.ZodType<{ confirm: 'DELETE' }, unknown>;
 export declare const AdminUsersQuery: z.ZodType<AdminUsersQueryValue, unknown>;
+
+export type LocalOfficeCategory = 'county' | 'city' | 'school_board' | 'judicial' | 'statewide';
+export declare const LOCAL_OFFICE_CATEGORIES: readonly LocalOfficeCategory[];
+export declare const MAX_LOCAL_OFFICIALS_CSV_BYTES: number;
+
+export interface LocalOfficialValues {
+  state: string;
+  countyKey: string | null;
+  officeTitle: string;
+  officeCategory: LocalOfficeCategory | null;
+  name: string;
+  party: string | null;
+  termEnds: string | null;
+  nextElectionDate: string | null;
+  websiteUrl: string | null;
+  imageUrl: string | null;
+  notes: string | null;
+  sortOrder: number;
+}
+export type LocalOfficialCreateValue = Pick<
+  LocalOfficialValues,
+  'state' | 'countyKey' | 'officeTitle' | 'officeCategory' | 'name' | 'sortOrder'
+> &
+  Partial<LocalOfficialValues>;
+export declare const LocalOfficialCreate: z.ZodType<LocalOfficialCreateValue, unknown>;
+export type LocalOfficialPatchValue = Partial<LocalOfficialValues> & { updatedAt: string };
+export declare const LocalOfficialPatch: z.ZodType<LocalOfficialPatchValue, unknown>;
+export interface LocalOfficialListQueryValue extends PageQueryValue {
+  state?: string;
+  countyKey?: string;
+  statewide?: '0' | '1';
+  status?: ContentStatus;
+}
+export declare const LocalOfficialListQuery: z.ZodType<LocalOfficialListQueryValue, unknown>;
+export declare function parseLocalOfficialsCsv(text: string): {
+  rows: { line: number; value: LocalOfficialCreateValue }[];
+  errors: { line: number; message: string }[];
+  warnings: { line: number; message: string }[];
+};

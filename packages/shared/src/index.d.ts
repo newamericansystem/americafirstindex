@@ -21,8 +21,11 @@ export declare function formatCsvDistrict(
 export interface RatingRow {
   /** 1-based physical line in the CSV. */
   line: number;
-  /** Map key, e.g. "AZ-5". */
+  /** Map key, e.g. "AZ-5"; for Senate rows `senateRatingKey(state, member)`. */
   distKey: string;
+  /** Senate rows only. */
+  state?: string;
+  member?: string;
   role: string | null;
   immigration: number | null;
   economy: number | null;
@@ -45,7 +48,8 @@ export interface RatingsCsvResult {
 }
 
 export declare function parseCsvLine(line: string): string[];
-export declare function parseRatingsCsv(text: string): RatingsCsvResult;
+export declare function parseRatingsCsv(text: string, options?: { chamber?: 'house' | 'senate' }): RatingsCsvResult;
+export declare function senateRatingKey(state: string, member: string): string;
 
 export type BoundaryType = 'state' | 'cd' | 'sldu' | 'sldl' | 'county' | 'vtd';
 export type ZipBoundaryType = Exclude<BoundaryType, 'vtd'>;

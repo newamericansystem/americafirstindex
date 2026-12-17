@@ -64,6 +64,13 @@
       "when": 1797512956383,
       "tag": "0008_officials",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797513065874,
+      "tag": "0009_senate_rating_member",
+      "breakpoints": true
     }
   ]
 }

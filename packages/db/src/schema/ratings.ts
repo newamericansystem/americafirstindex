@@ -25,6 +25,7 @@ export const ratings = pgTable(
       .references(() => ratingPeriods.id, { onDelete: 'cascade' }),
     distKey: text('dist_key').notNull(),
     bioguideId: text('bioguide_id').references(() => members.bioguideId), // resolved at import time
+    memberName: text('member_name'), // Senate rows: the member as named in the CSV
     roleLabel: text('role_label'),
     immigration: smallint('immigration'),
     economy: smallint('economy'),

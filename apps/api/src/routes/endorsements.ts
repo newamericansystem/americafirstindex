@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { endorsements, members } from '@afi/db';
@@ -10,6 +10,32 @@ function uiStatus(s: RaceStatus): 'active' | 'won' | null {
   if (s === 'active') return 'active';
   if (s === 'won_primary' || s === 'won_general') return 'won';
   return null;
+}
+
+type EndorsementRow = typeof endorsements.$inferSelect;
+
+/** The public endorsement card; `bioguideId` is the House seat's current member, derived at read time. */
+export function toPublicEndorsement(app: FastifyInstance, e: EndorsementRow, incumbentId: string | null) {
+  return {
+    id: e.id,
+    officeLevel: e.officeLevel,
+    state: e.state,
+    district: e.district,
+    distKey: e.distKey,
+    electionCycle: e.electionCycle,
+    name: e.candidateName,
+    party: e.party,
+    role: e.roleLabel,
+    bio: e.bio,
+    status: uiStatus(e.raceStatus),
+    raceStatus: e.raceStatus,
+    bioguideId: incumbentId,
+    imageUrl: e.photoPath && app.media ? app.media.urlFor(e.photoPath) : null,
+    photoAlt: e.photoAlt,
+    websiteUrl: e.websiteUrl,
+    donateUrl: e.donateUrl,
+    volunteerUrl: e.volunteerUrl,
+  };
 }
 
 const Query = z.object({
@@ -36,26 +62,7 @@ const endorsementRoutes: FastifyPluginAsync = async (app) => {
       .orderBy(desc(endorsements.electionCycle), asc(endorsements.sortOrder), asc(endorsements.candidateName));
 
     reply.header('cache-control', 'public, max-age=300');
-    return rows.map(({ e, incumbentId }) => ({
-      id: e.id,
-      officeLevel: e.officeLevel,
-      state: e.state,
-      district: e.district,
-      distKey: e.distKey,
-      electionCycle: e.electionCycle,
-      name: e.candidateName,
-      party: e.party,
-      role: e.roleLabel,
-      bio: e.bio,
-      status: uiStatus(e.raceStatus),
-      raceStatus: e.raceStatus,
-      bioguideId: incumbentId,
-      imageUrl: e.photoPath && app.media ? app.media.urlFor(e.photoPath) : null,
-      photoAlt: e.photoAlt,
-      websiteUrl: e.websiteUrl,
-      donateUrl: e.donateUrl,
-      volunteerUrl: e.volunteerUrl,
-    }));
+    return rows.map(({ e, incumbentId }) => toPublicEndorsement(app, e, incumbentId));
   });
 };
 

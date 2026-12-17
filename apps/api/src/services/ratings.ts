@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, isNull, ne, sql } from 'drizzle-orm';
-import { ratingPeriods, ratings, type Db } from '@afi/db';
+import { members, ratingPeriods, ratings, type Db } from '@afi/db';
 import { formatCsvDistrict, parseDistKey, parseRatingsCsv, type CsvIssue } from '@afi/shared';
 import { audit, type AuditEntry, type DbOrTx } from '../lib/audit.ts';
 import { badRequest, conflict, notFound } from '../lib/http-errors.ts';
@@ -52,6 +52,30 @@ export async function currentPeriod(db: Db, chamber: Chamber = 'house'): Promise
 }
 
 const actorLabel = (actor: Actor) => actor.email ?? actor.id ?? actor.type;
+
+const normName = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\b(jr|sr|ii|iii|iv)\b/g, '')
+    .replace(/\b[a-z]\b\.?/g, '') // middle initials
+    .replace(/[^a-z]+/g, ' ')
+    .trim();
+
+type Senator = { bioguideId: string; state: string; fullName: string; firstName: string | null; lastName: string | null };
+
+/** A CSV "Member" to a current senator of that state: full name, then first + last, then a unique last name. */
+export function matchSenator(state: string, member: string, senators: Senator[]): string | null {
+  const pool = senators.filter((s) => s.state === state);
+  const want = normName(member);
+  const one = (list: Senator[]) => (list.length === 1 ? list[0]!.bioguideId : null);
+  return (
+    one(pool.filter((s) => normName(s.fullName) === want)) ??
+    one(pool.filter((s) => s.firstName && s.lastName && normName(`${s.firstName} ${s.lastName}`) === want)) ??
+    one(pool.filter((s) => s.lastName && want.split(' ').at(-1) === normName(s.lastName).split(' ').at(-1)))
+  );
+}
 
 export function createRatingsService({ db, media }: { db: Db; media: MediaService | null }) {
   async function finals(periodId: string) {
@@ -114,24 +138,41 @@ export function createRatingsService({ db, media }: { db: Db; media: MediaServic
     label,
     methodologyNote,
     actor,
+    chamber = 'house',
   }: {
     text: string;
     filename?: string | null;
     label: string;
     methodologyNote?: string | null;
     actor: Actor;
+    chamber?: Chamber;
   }): Promise<ImportResult> {
     const name = label.trim();
     if (!name) throw badRequest('A period label is required');
 
-    const { rows, errors, warnings } = parseRatingsCsv(text);
+    const { rows, errors, warnings } = parseRatingsCsv(text, { chamber });
     if (errors.length) return { ok: false, errors, warnings };
+
+    // Senate rows name the member; House rows are matched by district below.
+    const senators =
+      chamber === 'senate'
+        ? await db
+            .select({
+              bioguideId: members.bioguideId,
+              state: members.state,
+              fullName: members.fullName,
+              firstName: members.firstName,
+              lastName: members.lastName,
+            })
+            .from(members)
+            .where(and(eq(members.chamber, 'senate'), eq(members.isCurrent, true)))
+        : [];
 
     const period = await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(ratingPeriods)
         .values({
-          chamber: 'house',
+          chamber,
           label: name,
           methodologyNote: methodologyNote?.trim() || null,
           sourceFilename: filename ?? null,
@@ -144,6 +185,8 @@ export function createRatingsService({ db, media }: { db: Db; media: MediaServic
         rows.map((r) => ({
           periodId: p.id,
           distKey: r.distKey,
+          memberName: r.member ?? null,
+          bioguideId: r.state && r.member ? matchSenator(r.state, r.member, senators) : null,
           roleLabel: r.role,
           immigration: r.immigration,
           economy: r.economy,
@@ -154,17 +197,19 @@ export function createRatingsService({ db, media }: { db: Db; media: MediaServic
           final: toNumeric(r.final),
         })),
       );
-      await tx.execute(sql`
-        UPDATE ratings r SET bioguide_id = m.bioguide_id
-        FROM members m
-        WHERE r.period_id = ${p.id} AND m.dist_key = r.dist_key AND m.is_current AND m.chamber = 'house'`);
+      if (chamber === 'house') {
+        await tx.execute(sql`
+          UPDATE ratings r SET bioguide_id = m.bioguide_id
+          FROM members m
+          WHERE r.period_id = ${p.id} AND m.dist_key = r.dist_key AND m.is_current AND m.chamber = 'house'`);
+      }
 
       await audit(tx, {
         actor,
         action: 'ratings.import',
         entity: 'rating_period',
         entityId: p.id,
-        diff: { label: name, filename: filename ?? null, rowCount: rows.length },
+        diff: { label: name, chamber, filename: filename ?? null, rowCount: rows.length },
       });
 
       // Last, so a failed upload rolls the period back.
@@ -256,12 +301,15 @@ export function createRatingsService({ db, media }: { db: Db; media: MediaServic
 
   /** The period in the import CSV's column format (`AZ-05`, `WY-AL`, `-` for no adjustment). */
   async function exportCsv(periodId: string): Promise<string> {
-    await getPeriod(periodId);
+    const period = await getPeriod(periodId);
+    const senate = period.chamber === 'senate';
     const decimal = (v: string | null) => (v == null ? '-' : Number(v).toFixed(4));
     const signed = (v: string | null) => (v != null && Number(v) > 0 ? `+${decimal(v)}` : decimal(v));
     const lines = (await periodRows(periodId)).map((r) =>
       [
-        formatCsvDistrict(parseDistKey(r.distKey)!) ?? r.distKey,
+        ...(senate
+          ? [r.distKey.split('-')[0]!, r.memberName ?? r.distKey]
+          : [formatCsvDistrict(parseDistKey(r.distKey)!) ?? r.distKey]),
         r.roleLabel ?? '',
         r.immigration ?? '',
         r.economy ?? '',
@@ -274,7 +322,7 @@ export function createRatingsService({ db, media }: { db: Db; media: MediaServic
         .map((cell) => csvCell(String(cell)))
         .join(','),
     );
-    return [CSV_HEADER, ...lines].join('\n') + '\n';
+    return [senate ? SENATE_CSV_HEADER : CSV_HEADER, ...lines].join('\n') + '\n';
   }
 
   return {
@@ -291,6 +339,7 @@ export function createRatingsService({ db, media }: { db: Db; media: MediaServic
 }
 
 const CSV_HEADER = 'District,Role,Immigration,Economy,Social,Foreign,Aggregate,Adjustment,Final';
+const SENATE_CSV_HEADER = 'State,Member,Role,Immigration,Economy,Social,Foreign,Aggregate,Adjustment,Final';
 
 const csvCell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 

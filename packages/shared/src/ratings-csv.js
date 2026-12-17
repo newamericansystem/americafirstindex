@@ -1,4 +1,4 @@
-import { toMapDistKey } from './districts.js';
+import { STATE_NAMES, toMapDistKey } from './districts.js';
 
 /**
  * Parse a single CSV line, respecting double-quoted fields ("" is an escaped quote).
@@ -35,6 +35,8 @@ export function parseCsvLine(line) {
 /** Lower-cased CSV header → RatingRow field. */
 const COLUMNS = {
   district: 'district',
+  state: 'state',
+  member: 'member',
   role: 'role',
   immigration: 'immigration',
   economy: 'economy',
@@ -44,7 +46,24 @@ const COLUMNS = {
   adjustment: 'adjustment',
   final: 'final',
 };
-const REQUIRED = ['district', 'final'];
+const REQUIRED = { house: ['district', 'final'], senate: ['state', 'member', 'final'] };
+const COLUMN_LABEL = { district: 'District', state: 'State', member: 'Member', final: 'Final' };
+
+/**
+ * Row key for a senator's rating: "TX-S-ted-cruz". Senate rows are matched to members by name and state, so the
+ * key only has to be stable and unique within a period.
+ * @param {string} state
+ * @param {string} member
+ */
+export function senateRatingKey(state, member) {
+  const slug = member
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return `${state}-S-${slug}`;
+}
 
 const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
 
@@ -66,12 +85,15 @@ function parseScore(raw) {
 }
 
 /**
- * Parse a House ratings CSV (`District,Role,Immigration,Economy,Social,Foreign,Aggregate,Adjustment,Final`).
+ * Parse a ratings CSV. House: `District,Role,Immigration,Economy,Social,Foreign,Aggregate,Adjustment,Final`.
+ * Senate: `State,Member,Role,...` (same score columns); each row is keyed by `senateRatingKey`.
  * Line numbers are 1-based physical lines, so they match what an editor shows.
  * @param {string} text
+ * @param {{ chamber?: 'house' | 'senate' }} [options]
  * @returns {import('./index.d.ts').RatingsCsvResult}
  */
-export function parseRatingsCsv(text) {
+export function parseRatingsCsv(text, { chamber = 'house' } = {}) {
+  const senate = chamber === 'senate';
   /** @type {import('./index.d.ts').RatingRow[]} */
   const rows = [];
   const errors = [];
@@ -94,7 +116,8 @@ export function parseRatingsCsv(text) {
   const index = {};
   headers.forEach((h, i) => {
     const field = COLUMNS[h.toLowerCase()];
-    if (!field) {
+    const other = senate ? field === 'district' : field === 'state' || field === 'member';
+    if (!field || other) {
       warnings.push({ line: header.line, message: `Unknown column "${h}" ignored` });
     } else if (field in index) {
       errors.push({ line: header.line, message: `Duplicate column "${h}"` });
@@ -102,8 +125,8 @@ export function parseRatingsCsv(text) {
       index[field] = i;
     }
   });
-  for (const field of REQUIRED) {
-    if (!(field in index)) errors.push({ line: header.line, message: `Missing required column "${field === 'district' ? 'District' : 'Final'}"` });
+  for (const field of REQUIRED[senate ? 'senate' : 'house']) {
+    if (!(field in index)) errors.push({ line: header.line, message: `Missing required column "${COLUMN_LABEL[field]}"` });
   }
   if (errors.length) return { rows, errors, warnings };
   if (lines.length === 0) {
@@ -122,14 +145,32 @@ export function parseRatingsCsv(text) {
     const cell = (field) => (field in index ? cells[index[field]] : '');
     const fail = (message) => errors.push({ line, message });
 
-    const district = cell('district');
-    const distKey = toMapDistKey(district);
-    if (!distKey) {
-      fail(`Invalid district "${district}"`);
-      continue;
+    let distKey;
+    /** @type {{ state: string, member: string } | null} */
+    let senator = null;
+    if (senate) {
+      const state = cell('state').toUpperCase();
+      const member = cell('member');
+      if (!(state in STATE_NAMES) || state === 'DC') {
+        fail(`Invalid state "${cell('state')}"`);
+        continue;
+      }
+      if (!member) {
+        fail('Member is required');
+        continue;
+      }
+      distKey = senateRatingKey(state, member);
+      senator = { state, member };
+    } else {
+      const district = cell('district');
+      distKey = toMapDistKey(district);
+      if (!distKey) {
+        fail(`Invalid district "${district}"`);
+        continue;
+      }
     }
     if (seen.has(distKey)) {
-      fail(`Duplicate district ${distKey} (first on line ${seen.get(distKey)})`);
+      fail(`Duplicate ${senate ? 'member' : 'district'} ${distKey} (first on line ${seen.get(distKey)})`);
       continue;
     }
     seen.set(distKey, line);
@@ -147,6 +188,7 @@ export function parseRatingsCsv(text) {
     const row = {
       line,
       distKey,
+      ...(senator ?? {}),
       role: cell('role') || null,
       immigration: take('immigration', parseScore(cell('immigration'))),
       economy: take('economy', parseScore(cell('economy'))),
