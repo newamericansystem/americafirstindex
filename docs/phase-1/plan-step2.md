@@ -295,6 +295,8 @@ Create `.github/workflows/infra.yml`:
       `_dmarc.<MAIL_FROM_DOMAIN>  TXT  "v=DMARC1; p=none; rua=mailto:dmarc@<DOMAIN>"` (tighten to `quarantine` after a month of clean reports).
       **Skipped (2026-11-26):** the existing `_dmarc.<DOMAIN>` record (`p=quarantine`) already covers the subdomain, and
       `dmarc@<DOMAIN>` has no mailbox. Revisit with the email pipeline in step 10.
+      **Update (2026-12-17):** the root `_dmarc` record no longer exists in public DNS, so neither name has a DMARC
+      policy now; see the DMARC row under Deferred items in `values.md`.
       Then verify each record type:
       `az communication email domain initiate-verification -g rg-afi-prod --email-service-name ecs-afi-prod --domain-name <MAIL_FROM_DOMAIN> --verification-type Domain` (repeat for `SPF`, `DKIM`, `DKIM2`).
 - [ ] Record all resource names and default hostnames for both environments in `values.md`.

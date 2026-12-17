@@ -210,7 +210,10 @@ Add routes (all lazy-loaded except the map), behind `featureFlags.signup`:
 - [ ] Manual autofill check: on Safari iOS, Chrome Android, and desktop Chrome/Safari/Firefox/Edge, browser autofill
       fills email, name, and the full address in one action.
 - [ ] Local: full flow with Mailpit (`http://localhost:8025`): join → email → confirm → account → change prefs → delete.
-- [ ] Dev: full flow with real ACS email to a test inbox (Gmail and Outlook); check SPF/DKIM pass in the message headers.
+- [x] Dev: full flow with real ACS email to a test inbox (Gmail and Outlook); check SPF/DKIM pass in the message headers.
+      Done 2026-12-17: SPF, DKIM and DMARC pass at iCloud, Gmail and Outlook. Outlook and iCloud filed it in the Inbox;
+      Gmail filed it in Spam (shared `azurecomm.net` dev sender with no history, links to `*.azurestaticapps.net`). Prod
+      sends from `mail.americafirstindex.us` with links to `americafirstindex.us`, but has no DMARC record yet (see `values.md`).
 - [ ] Prod: flag `signup` remains **off**. There are no per-user flags, so end-to-end testing happens in dev;
       the flag is enabled in prod at launch in step 12.
 

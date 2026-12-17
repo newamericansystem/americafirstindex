@@ -133,6 +133,9 @@ Details:
   function (`az eventgrid system-topic create` / `az eventgrid system-topic event-subscription create --endpoint-type azurefunction`).
   Verify in dev that the report's `messageId` equals the id returned by `beginSend()`; if not, store whichever id the reports use.
 - ACS does not report spam complaints. **HUMAN**: register the sending domain with Google Postmaster Tools and Microsoft SNDS to monitor reputation.
+- DMARC: as of 2026-12-17 `americafirstindex.us` has no `_dmarc` record (see `values.md`, Deferred items). **HUMAN**: if it
+  was not restored before step 8's sign-up went live in prod, add it now with a monitored `rua` mailbox; tighten `p=none` to `quarantine`
+  after a month of clean reports.
 - Local dev: run Functions with `func start` (Azure Functions Core Tools) against Azurite; Mailpit receives mail.
 
 ## Part D — Election calendar
@@ -208,6 +211,7 @@ Routes (Mailer or Admin): `GET /v1/admin/email/messages?status=&category=&campai
 - [ ] Dev: same flow with ACS; confirm delivery events update rows to `delivered`; send to a deliberately invalid address
       at a real domain and confirm `bounced` + suppression.
 - [ ] Gmail "Show original" for a dev reminder shows SPF/DKIM/DMARC pass and the unsubscribe link in the Gmail header UI.
+- [ ] `dig TXT _dmarc.americafirstindex.us` returns a DMARC record, and a prod email's headers show `dmarc=pass header.from=mail.americafirstindex.us`.
 
 ## Acceptance criteria
 
