@@ -68,7 +68,15 @@ type OpenStatesPerson = {
 async function openStatesGeo(key: string, p: CheckPoint, fetchImpl: typeof fetch): Promise<OpenStatesPerson[]> {
   const url = `https://v3.openstates.org/people.geo?lat=${p.lat}&lng=${p.lon}&per_page=50`;
   for (let attempt = 1; ; attempt++) {
-    const res = await fetchImpl(url, { headers: { 'X-API-KEY': key }, signal: AbortSignal.timeout(20_000) });
+    let res: Response;
+    try {
+      res = await fetchImpl(url, { headers: { 'X-API-KEY': key }, signal: AbortSignal.timeout(20_000) });
+    } catch (err) {
+      // Timeouts and dropped connections are transient; retry them like a 5xx.
+      if (attempt >= 4) throw new Error(`Open States people.geo (${p.state} ${p.name}): ${(err as Error).message}`);
+      await new Promise((r) => setTimeout(r, 15_000 * attempt));
+      continue;
+    }
     if (res.ok) return ((await res.json()) as { results: OpenStatesPerson[] }).results;
     if (attempt >= 4 || (res.status < 500 && res.status !== 429)) throw new Error(`Open States people.geo: HTTP ${res.status}`);
     await new Promise((r) => setTimeout(r, 15_000 * attempt));
