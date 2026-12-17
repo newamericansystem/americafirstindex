@@ -109,6 +109,25 @@ describe('LocationPrompt', () => {
     expect(saved()).toMatchObject({ precision: 'address', keys: { vtd: 'TX-V-48453-101', sldu: 'TX-U-14' } });
   });
 
+  it('can start from the full address so AutoFill fills every field at once', async () => {
+    const user = userEvent.setup();
+    render(<LocationPrompt version={VERSION} />);
+    await user.click(screen.getByRole('button', { name: /enter my full address instead/i }));
+    expect(screen.getByLabelText(/street address/i).getAttribute('autocomplete')).toBe('address-line1');
+    expect(screen.queryByLabelText(/your zip code/i)).toBeNull();
+
+    fetchMock.mockResolvedValueOnce(json(lookupResult({ precision: 'address' })));
+    await user.type(screen.getByLabelText(/street address/i), '1100 Congress Ave');
+    await user.type(screen.getByLabelText(/^state$/i), 'Texas');
+    await user.type(screen.getByLabelText(/^zip$/i), '78701');
+    await user.click(screen.getByRole('button', { name: /find my districts/i }));
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/v1/lookup');
+    expect(JSON.parse(init.body)).toEqual({ address: { line1: '1100 Congress Ave', state: 'TX', zip: '78701' } });
+    await waitFor(() => expect(saved()?.precision).toBe('address'));
+  });
+
   it('lets the visitor pick a House district when the zip is split', async () => {
     const split = lookupResult({
       zip: '78704',
