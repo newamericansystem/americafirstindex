@@ -72,7 +72,7 @@ deploy completed with no changes. `session-secret` exists in both Key Vaults.
 | Item | Why deferred | When to revisit |
 |---|---|---|
 | Raise prod email sending limits (Azure support request) | Microsoft weighs sender reputation and requires delivery failure rates below 2%; `mail.americafirstindex.us` has no sending history yet. Prod runs under default limits meanwhile. Request template: [Quota increase for email domains](https://learn.microsoft.com/en-us/azure/communication-services/concepts/email/email-quota-increase) | After a few weeks of prod email, with observed per-minute/hour/day volume and failure rate |
-| DMARC record for `mail.americafirstindex.us` | The root `_dmarc` record (`p=quarantine`) already applies to the subdomain; the plan's `p=none` record would loosen it and its report address `dmarc@americafirstindex.us` has no mailbox | Step 10, together with a DMARC report mailbox |
+| DMARC record for `americafirstindex.us` (**now missing**) | Deferred in step 2 because the root `_dmarc` record (`p=quarantine`) covered `mail.`. On 2026-12-17 a public lookup (Google, Cloudflare and GoDaddy's `ns29.domaincontrol.com`) found **no** `_dmarc` record at the root or at `mail.`; the zone's SOA serial is `2026120601`, so it was likely removed around 2026-12-06. Prod mail from `noreply@mail.americafirstindex.us` passes SPF and DKIM but has no DMARC policy, which hurts inbox placement, and Gmail requires DMARC from bulk senders. **HUMAN**: add `_dmarc` TXT `v=DMARC1; p=none; rua=mailto:<monitored mailbox>` at GoDaddy (the root record covers `mail.`); tighten to `quarantine` after clean reports | **Before prod sign-up is turned on (step 8 flag)**; report mailbox with step 10 |
 | MX record for `mail.americafirstindex.us` | Optional: ACS only sends, but Microsoft recommends an MX record so mail from the domain is less likely to be marked as spam. Needs an inbox provider to point at | Before sending real volume, or with the email setup in step 10 |
 
 ### Region constraints found in step 2 (pay-as-you-go subscription, 2026-11-26)
@@ -156,7 +156,7 @@ Zone hosted at GoDaddy. Captured with `dig`; GoDaddy may hold records not visibl
 | `@` | A | `20.118.56.16` | Legacy App Service inbound IP — now dead; repointed in step 3 |
 | `www` | CNAME | `americafirstindex.us` | |
 | `asuid` | TXT | `9EB72E4174ACFD298B24ADF4E4A1EFA1F0368B6C03F626F490CEC707F54B4AE7` | Legacy App Service domain verification; safe to remove in step 3 |
-| `_dmarc` | TXT | `v=DMARC1; p=quarantine; adkim=r; aspf=r; rua=mailto:dmarc_rua@onsecureserver.net;` | GoDaddy default; revisit with email setup in step 10 |
+| `_dmarc` | TXT | `v=DMARC1; p=quarantine; adkim=r; aspf=r; rua=mailto:dmarc_rua@onsecureserver.net;` | GoDaddy default. **Gone as of 2026-12-17** (see Deferred items) |
 
 No MX, AAAA, CAA, or apex TXT records exist.
 
