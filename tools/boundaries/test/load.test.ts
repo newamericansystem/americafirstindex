@@ -17,6 +17,7 @@ import { mvtLayerSizes, readArchive } from '../src/pmtiles.ts';
 import { getSetting, VERSION_KEY } from '../src/settings.ts';
 import { mediaContainer } from '../src/storage.ts';
 import { MAP_TILES_KEY, publishTiles, type MapTilesSetting } from '../src/tiles.ts';
+import { verify } from '../src/verify.ts';
 
 type Ring = [number, number][];
 const square = (x0: number, y0: number, x1: number, y1: number): Ring => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
@@ -169,6 +170,51 @@ describe('load', () => {
       { key: 'WY-1', name: "Wyoming's At-Large Congressional District" },
     ]);
     await loadType(ctx, 'cd');
+  });
+});
+
+describe('verify', () => {
+  it('reports an Open States rate limit as a warning and keeps checking the points', async () => {
+    const pointsPath = join(dir, 'check-points.json');
+    await writeFile(
+      pointsPath,
+      JSON.stringify([
+        { state: 'TX', name: 'West', lon: -99.5, lat: 31 },
+        { state: 'TX', name: 'East', lon: -98.5, lat: 31 },
+        { state: 'TX', name: 'Outside', lon: -90, lat: 31 },
+      ]),
+    );
+    const calls: string[] = [];
+    const fetch429 = (async (url: string) => {
+      calls.push(url);
+      return new Response('{}', { status: 429 });
+    }) as unknown as typeof fetch;
+
+    const result = await verify(ctx, {
+      states: ['TX'],
+      openStatesKey: 'test-key',
+      checkPointsPath: pointsPath,
+      fetch: fetch429,
+      openStatesDelayMs: 0,
+      openStatesRetryMs: 0,
+    });
+
+    expect(calls).toHaveLength(4); // retried the first point, then stopped asking
+    expect(result.warnings.filter((w) => w.includes('Open States rate limit'))).toEqual([
+      'Open States rate limit (HTTP 429): comparison skipped from point TX West on (3 of 3 points); rerun verify once the key\'s quota resets',
+    ]);
+    expect(result.failures.some((f) => f.includes('Open States'))).toBe(false);
+    // Geometry checks still ran for every point.
+    expect(result.failures).toContain('point TX Outside: inside no state');
+  });
+
+  it('still fails on other Open States errors', async () => {
+    const pointsPath = join(dir, 'check-points.json');
+    await writeFile(pointsPath, JSON.stringify([{ state: 'TX', name: 'West', lon: -99.5, lat: 31 }]));
+    const fetch401 = (async () => new Response('{}', { status: 401 })) as unknown as typeof fetch;
+    await expect(
+      verify(ctx, { states: ['TX'], openStatesKey: 'bad', checkPointsPath: pointsPath, fetch: fetch401, openStatesDelayMs: 0, openStatesRetryMs: 0 }),
+    ).rejects.toThrow('HTTP 401');
   });
 });
 
