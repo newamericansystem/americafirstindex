@@ -60,6 +60,15 @@ resource uploads 'Microsoft.Storage/storageAccounts/blobServices/containers@2025
   }
 }
 
+// Private mirror of the boundary source files pinned in data/boundaries/sources.json (see docs/runbooks/boundaries.md).
+resource boundariesRaw 'Microsoft.Storage/storageAccounts/blobServices/containers@2025-01-01' = {
+  parent: blobService
+  name: 'boundaries-raw'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
 resource funcDeploy 'Microsoft.Storage/storageAccounts/blobServices/containers@2025-01-01' = {
   parent: blobService
   name: 'func-deploy'

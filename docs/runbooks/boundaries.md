@@ -56,9 +56,28 @@ mismatch therefore usually means the state republished: delete the cached file i
 ### Precinct sources
 
 `data/boundaries/precinct-survey.md` records, per state, the current statewide precinct file (or "none found") and
-the decision, followed by loader notes per state. The 33 states marked `load` have a `<st>-vtd-current` layer; all
+the decision, followed by loader notes per state. The 32 states marked `load` have a `<st>-vtd-current` layer; all
 others use the 2020 Census VTDs from `dra2020/vtd_data` (CC BY-SA 4.0, may not be sold). A human confirms the survey before the first prod load and on any
 change to it. Re-survey once a year (after the November election), and whenever a state announces new precincts.
+
+### Source mirror
+
+Each environment's storage account has a private `boundaries-raw` container holding the exact files pinned in
+`sources.json`. `ops.yml` fetches from it before any boundaries task and, after a successful run, saves any pinned
+file it downloaded that the mirror lacks. The loader verifies every checksum either way. The mirror exists because:
+
+- some publishers refuse connections from cloud runners (Georgia's `legis.ga.gov` does), and
+- ArcGIS Hub `api/download/v1` exports are regenerated on request with new bytes, so the checksum recorded locally
+  may never be served again.
+
+When you add or change a source, upload the file you recorded the checksum from to **both** environments (an
+admin with Storage Blob Data Contributor on the account):
+
+```bash
+az storage blob upload --auth-mode login --account-name <stafi... account> -c boundaries-raw -n "<file name>" -f "data/raw/<file name>"
+```
+
+Old files can stay; only names listed in `checksums` are used.
 
 ## Updating boundaries
 
