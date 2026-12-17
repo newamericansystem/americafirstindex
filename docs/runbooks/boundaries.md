@@ -114,7 +114,9 @@ Old files can stay; only names listed in `checksums` are used.
   large states; coordinates only): each must resolve its state, district, county and precinct, and match Open States
   (`people.geo`) for `cd`, `sldu`, `sldl`. Needs Key Vault secret `openstates-api-key` (a free Open States API key);
   without it `ops.yml` passes `--skip-openstates`. Requests are
-  spaced 6.5 s apart to stay within the free tier.
+  spaced 6.5 s apart to stay within the free tier. If Open States still answers HTTP 429 after four tries (usually the
+  key's daily quota is used up), verify skips the remaining comparisons with a warning instead of failing; the
+  geometry checks still run, so rerun verify the next day to get the Open States comparison.
 
 Manual checks after a prod load:
 
