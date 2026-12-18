@@ -67,3 +67,6 @@ fieldset.acct-fieldset legend{
 .acct-prose ul,.acct-prose ol{margin:0 0 1rem 1.25rem}
 .acct-prose a{color:var(--gold)}
 .acct-main .loc-prompt{margin:0 0 1rem}
+.acct-btn-secondary{background:transparent;color:inherit;border:1px solid currentColor}
+.acct-btn-secondary:hover:not(:disabled){background:rgba(255,255,255,.08)}
+.acct-hint{opacity:.7;font-size:.9em}

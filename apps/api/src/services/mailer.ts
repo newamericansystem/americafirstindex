@@ -11,6 +11,7 @@ import {
   type EmailTransport,
   type RenderedEmail,
 } from '@afi/email';
+import { logTransactional } from '@afi/email/pipeline';
 import type { Config } from '../config.ts';
 import { emailHash } from '../lib/hash.ts';
 
@@ -46,17 +47,29 @@ export function createMailer({ db, config, log, transport }: MailerOptions) {
     return !!row;
   }
 
-  async function send(template: string, to: string, msg: RenderedEmail) {
+  /** Records the send in `email_messages`; never throws. `keepAddress: false` logs no address (account deleted). */
+  async function record(template: string, to: string, keepAddress: boolean, status: 'sent' | 'suppressed' | 'failed', extra: { providerMessageId?: string; error?: string } = {}) {
+    try {
+      await logTransactional(db, { userId: null, toEmail: keepAddress ? to : null, template, status, ...extra });
+    } catch (err) {
+      log.error({ template, err: (err as Error).message }, 'email log insert failed');
+    }
+  }
+
+  async function send(template: string, to: string, msg: RenderedEmail, { keepAddress = true } = {}) {
     if (!t) return;
     try {
       if (await isHardSuppressed(to)) {
         log.warn({ template }, 'email suppressed');
+        await record(template, to, keepAddress, 'suppressed');
         return;
       }
       const { providerMessageId } = await t.send({ to, ...msg, category: 'transactional' });
       log.info({ template, providerMessageId }, 'email sent');
+      await record(template, to, keepAddress, 'sent', { providerMessageId });
     } catch (err) {
       log.error({ template, err: (err as Error).message }, 'email send failed');
+      await record(template, to, keepAddress, 'failed', { error: String((err as Error).message).slice(0, 500) });
     }
   }
 
@@ -72,7 +85,7 @@ export function createMailer({ db, config, log, transport }: MailerOptions) {
       send('emailChanged.confirm', to, emailChanged(ctx, { kind: 'confirm', url: link('/auth/verify', token) })),
     sendEmailChangeNotice: (to: string, newEmailMasked: string) =>
       send('emailChanged.notice', to, emailChanged(ctx, { kind: 'notice', newEmailMasked })),
-    sendAccountDeleted: (to: string) => send('accountDeleted', to, accountDeleted(ctx)),
+    sendAccountDeleted: (to: string) => send('accountDeleted', to, accountDeleted(ctx), { keepAddress: false }),
   };
 }
 

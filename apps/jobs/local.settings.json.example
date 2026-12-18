@@ -8,6 +8,10 @@
     "CONGRESS_API_KEY": "",
     "OPENSTATES_API_KEY": "",
     "LDA_API_KEY": "",
-    "AZURE_STORAGE_CONNECTION_STRING": "UseDevelopmentStorage=true"
+    "AZURE_STORAGE_CONNECTION_STRING": "UseDevelopmentStorage=true",
+    "UNSUBSCRIBE_SECRET": "local-unsubscribe-secret-at-least-32-characters",
+    "SMTP_URL": "smtp://localhost:1025",
+    "PUBLIC_WEB_ORIGIN": "http://localhost:5173",
+    "API_ORIGIN": "http://localhost:4000"
   }
 }

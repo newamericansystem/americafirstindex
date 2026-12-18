@@ -60,6 +60,7 @@ resource app 'Microsoft.Web/sites@2024-11-01' = {
         { name: 'DATABASE_URL', value: kvRef(keyVaultUri, 'database-url') }
         { name: 'SESSION_SECRET', value: kvRef(keyVaultUri, 'session-secret') }
         { name: 'LOCATION_TOKEN_SECRET', value: kvRef(keyVaultUri, 'location-token-secret') }
+        { name: 'UNSUBSCRIBE_SECRET', value: kvRef(keyVaultUri, 'unsubscribe-secret') } // step 10: email unsubscribe links
         { name: 'CONGRESS_API_KEY', value: kvRef(keyVaultUri, 'congress-api-key') }
         { name: 'OPENSTATES_API_KEY', value: kvRef(keyVaultUri, 'openstates-api-key') } // admin bill search; step 9b
         { name: 'AZURE_MAPS_KEY', value: kvRef(keyVaultUri, 'azure-maps-key') }

@@ -5,3 +5,4 @@ export * from './timezones.js';
 export * from './bills.js';
 export * from './ldaIssues.js';
 export * from './http.js';
+export * from './elections.js';

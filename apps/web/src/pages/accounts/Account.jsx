@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EMAIL_PREFS } from '../../lib/emailPrefs';
 import { Link, useNavigate } from 'react-router-dom';
 import { STATE_NAMES } from '@afi/shared';
 import { Address, Email } from '@afi/shared/schemas';
@@ -19,11 +20,7 @@ const PRECISION_TEXT = {
   device: 'from your device location (not saved)',
 };
 
-const PREFS = [
-  ['electionReminders', 'Election reminders for my districts'],
-  ['actionAlerts', 'Action alerts: calls, events, and volunteer opportunities near me'],
-  ['newsletter', 'The America First Index newsletter'],
-];
+const PREFS = EMAIL_PREFS;
 
 function useStatus() {
   const [status, setStatus] = useState({ busy: false, error: null, message: null });

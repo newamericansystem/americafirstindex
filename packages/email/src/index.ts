@@ -1,8 +1,11 @@
 export * from './types.ts';
 export * from './transports.ts';
 export { escapeHtml } from './escape.ts';
-export { layout } from './layout.ts';
+export { layout, marketingFooter, marketingTextFooter, type FooterSettings } from './layout.ts';
 export { verifySignup } from './templates/verifySignup.ts';
 export { signInLink } from './templates/signInLink.ts';
 export { emailChanged } from './templates/emailChanged.ts';
 export { accountDeleted } from './templates/accountDeleted.ts';
+export { electionReminder, reminderSubject, type ElectionReminderData } from './templates/electionReminder.ts';
+export { addressNudge as addressNudgeTemplate } from './templates/addressNudge.ts';
+export * from './unsubscribe.ts';

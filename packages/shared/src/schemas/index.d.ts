@@ -204,3 +204,57 @@ export type LdaMatchActionValue =
   | { action: 'approve' | 'reject' | 'reset'; expectedStatus: LdaMatchStatus }
   | { action: 'assign'; bioguideId: string; expectedStatus: LdaMatchStatus };
 export declare const LdaMatchAction: z.ZodType<LdaMatchActionValue, unknown>;
+
+// Step 10: election calendar and email
+import type { DeadlineKind, ElectionKind } from '../elections.js';
+export type ElectionScope = 'statewide' | 'districts';
+export declare const ELECTION_SCOPES: readonly ElectionScope[];
+export interface DeadlineValue {
+  kind: DeadlineKind;
+  date: string;
+  timeNote: string | null;
+  notes: string | null;
+}
+export interface ElectionValues {
+  state: string;
+  name: string;
+  kind: ElectionKind;
+  electionDate: string;
+  cycle: number;
+  scope: ElectionScope;
+  boundaryKeys: string[] | null;
+  description: string | null;
+  infoUrl: string | null;
+  sourceUrl: string | null;
+  deadlines: DeadlineValue[];
+}
+export declare const DeadlineInput: z.ZodType<DeadlineValue, unknown>;
+export declare const ElectionCreate: z.ZodType<ElectionValues, unknown>;
+export declare const ElectionPatch: z.ZodType<Partial<ElectionValues> & { updatedAt: string }, unknown>;
+export declare const ElectionListQuery: z.ZodType<PageQueryValue & { state?: string; cycle?: number; status?: ContentStatus }, unknown>;
+export declare const ElectionBulkCreate: z.ZodType<
+  { name: string; kind: ElectionKind; electionDate: string; cycle: number; states: string[]; sourceUrl: string | null },
+  unknown
+>;
+export declare const PublicElectionsQuery: z.ZodType<{ state: string; from?: string }, unknown>;
+export declare const ElectionImportBody: z.ZodType<{ csv: string; commit: boolean }, unknown>;
+export declare function parseElectionCsv(text: string): {
+  elections: ElectionValues[];
+  errors: { line: number; message: string }[];
+};
+export interface EmailPrefsUpdateValue {
+  electionReminders?: boolean;
+  actionAlerts?: boolean;
+  newsletter?: boolean;
+  unsubscribeAll?: boolean;
+}
+export declare const EmailPrefsUpdate: z.ZodType<EmailPrefsUpdateValue, unknown>;
+export type EmailStatusValue = 'queued' | 'sending' | 'sent' | 'delivered' | 'suppressed' | 'skipped' | 'failed' | 'bounced';
+export type EmailCategoryValue = 'transactional' | 'reminder' | 'campaign';
+export declare const EMAIL_STATUSES: readonly EmailStatusValue[];
+export declare const EMAIL_CATEGORIES: readonly EmailCategoryValue[];
+export declare const EmailMessagesQuery: z.ZodType<
+  PageQueryValue & { status?: EmailStatusValue; category?: EmailCategoryValue; campaignId?: string; email?: string },
+  unknown
+>;
+export declare const EmailStatsQuery: z.ZodType<{ from?: string; to?: string }, unknown>;

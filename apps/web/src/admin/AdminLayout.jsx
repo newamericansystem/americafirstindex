@@ -9,6 +9,8 @@ const NAV = [
   { to: '/admin/local-officials', label: 'Local officials', roles: ['Editor'] },
   { to: '/admin/tracked-bills', label: 'Tracked bills', roles: ['Editor'] },
   { to: '/admin/lobbying', label: 'Lobbying matches', roles: ['Editor'] },
+  { to: '/admin/elections', label: 'Elections', roles: ['Editor'] },
+  { to: '/admin/email', label: 'Email log', roles: ['Mailer'] },
   { to: '/admin/subscribers', label: 'Subscribers', roles: ['Admin'] },
   { to: '/admin/event-qr', label: 'Event QR code' },
   { to: '/admin/audit', label: 'Audit log', roles: ['Admin'] },

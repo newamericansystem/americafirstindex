@@ -211,3 +211,15 @@ start an Azurite container for the media service (or use `TEST_AZURITE_CONNECTIO
 
 Run `.github/workflows/ops.yml` from the Actions tab (inputs: `environment`, `task`). It runs as the GitHub
 deploy identity, so no personal Azure roles are needed, and prod still requires approval.
+
+### Email reminders and elections (step 10)
+
+```bash
+npm run seed:test-elections -w @afi/api -- TX     # fake TEST elections, registration deadline 3 days out
+# Set reminders.sendHourLocal to the current hour in your test user's time zone, then:
+npm run job -w @afi/jobs -- scheduleReminders     # queues reminders (Azurite queue + email_messages rows)
+npm run job -w @afi/jobs -- sendQueued            # sends them to Mailpit (http://localhost:8025) without func start
+```
+
+`UNSUBSCRIBE_SECRET` must match in `apps/api/.env` and `apps/jobs/local.settings.json`. Simulate one-click
+unsubscribe with `curl -X POST -d List-Unsubscribe=One-Click "<List-Unsubscribe URL from the email>"`.

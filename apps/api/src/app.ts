@@ -19,6 +19,8 @@ import meRoutes from './routes/me.ts';
 import myDistrictRoutes from './routes/my-district.ts';
 import legislationRoutes from './routes/legislation.ts';
 import lobbyingRoutes from './routes/lobbying.ts';
+import electionRoutes from './routes/elections.ts';
+import emailRoutes from './routes/email.ts';
 import adminRoutes from './routes/admin/index.ts';
 import userAuthPlugin from './plugins/user-auth.ts';
 import { createMailer, type Mailer } from './services/mailer.ts';
@@ -141,6 +143,8 @@ export async function buildApp({
   await app.register(myDistrictRoutes);
   await app.register(legislationRoutes);
   await app.register(lobbyingRoutes);
+  await app.register(electionRoutes);
+  await app.register(emailRoutes);
   await app.register(adminRoutes, { prefix: '/v1/admin', verify: adminVerifier(config, adminJwks) });
 
   return app;

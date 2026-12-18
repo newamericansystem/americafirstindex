@@ -11,7 +11,8 @@
     "db:generate": "npm run db:generate -w @afi/db",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "seed:legacy": "tsx --env-file-if-exists=.env scripts/seed-legacy-content.ts",
-    "seed:placeholder-policies": "tsx --env-file-if-exists=.env scripts/seed-placeholder-policies.ts"
+    "seed:placeholder-policies": "tsx --env-file-if-exists=.env scripts/seed-placeholder-policies.ts",
+    "seed:test-elections": "tsx --env-file-if-exists=.env scripts/seed-test-elections.ts"
   },
   "dependencies": {
     "@afi/congress": "^0.0.0",
@@ -42,6 +43,7 @@
     "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2",
+    "ical.js": "^2.2.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
-import { endorsements, localOfficials, members, ratingPeriods, ratings, stateLegislators, users } from '@afi/db';
+import { elections, endorsements, localOfficials, members, ratingPeriods, ratings, stateLegislators, users } from '@afi/db';
 import { buildApp } from '../src/app.ts';
 import { createSession } from '../src/services/accounts.ts';
 import { storageTestConfig } from './helpers.ts';
@@ -29,7 +29,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await app.db.execute(sql`TRUNCATE rating_periods, endorsements, state_legislators, local_officials, users CASCADE`);
+  await app.db.execute(sql`TRUNCATE rating_periods, endorsements, state_legislators, local_officials, users, elections CASCADE`);
   await seed(app);
   await app.db.insert(members).values([
     { bioguideId: 'S000001', fullName: 'Sen Alpha', lastName: 'Alpha', state: 'TX', chamber: 'senate', party: 'Republican' },
@@ -85,6 +85,21 @@ describe('GET /v1/my-district (anonymous)', () => {
     expect(body.local.officials.map((o: { name: string }) => o.name)).toEqual(['County Sheriff', 'State Gov']);
     expect(body.elections).toEqual([]);
     expect(body.notices).toEqual([]);
+  });
+
+  it('lists upcoming published statewide elections and district elections covering these districts', async () => {
+    const base = { state: 'TX', kind: 'special' as const, electionDate: '2099-05-01', cycle: 2099, status: 'published' as const, sourceUrl: 'https://example.org' };
+    await app.db.insert(elections).values([
+      { ...base, name: 'Statewide', kind: 'general' },
+      { ...base, name: 'Here', scope: 'districts', boundaryKeys: ['TX-L-1'] },
+      { ...base, name: 'Elsewhere', scope: 'districts', boundaryKeys: ['TX-L-2'] },
+      { ...base, name: 'Draft', status: 'draft' },
+      { ...base, name: 'Past', electionDate: '2001-01-01' },
+    ]);
+    const body = (await get(ANON)).json();
+    expect(body.elections.map((e: { name: string }) => e.name).sort()).toEqual(['Here', 'Statewide']);
+    expect(body.elections[0]).toMatchObject({ voterInfoUrl: 'https://vote.gov/', deadlines: [] });
+    expect(body.elections[0].sourceUrl).toBeUndefined();
   });
 
   it('works with only a state and congressional district', async () => {

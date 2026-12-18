@@ -208,3 +208,11 @@ a.adm-stat:hover{border-color:var(--gold-dim)}
 .adm-inline-form{display:flex;gap:.35rem;align-items:center}
 .adm-inline-form input{width:7rem}
 .adm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Elections and email log (step 10) */
+.adm-toggle{display:flex;gap:.25rem;align-self:flex-end}
+.adm-deadlines input,.adm-deadlines select{width:100%}
+.adm-code{font-family:ui-monospace,Menlo,monospace;font-size:.8rem;background:var(--bg-card-hi);padding:.5rem .75rem;overflow-x:auto;margin-top:.5rem}
+.adm-badge-sent,.adm-badge-delivered{color:var(--green)}
+.adm-badge-queued,.adm-badge-sending,.adm-badge-skipped,.adm-badge-suppressed{color:var(--text-soft)}
+.adm-badge-failed,.adm-badge-bounced{color:var(--red)}
