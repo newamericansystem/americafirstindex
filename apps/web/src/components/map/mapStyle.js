@@ -9,10 +9,10 @@ export const PRECINCT_MIN_ZOOM = 9;
 
 /** Personal-mode levels, broadest first, with their legend labels. */
 export const PERSONAL_LEVELS = [
-  { type: 'cd', label: 'Congressional district', swatch: 'solid' },
-  { type: 'sldu', label: 'State senate district', swatch: 'dashed' },
-  { type: 'sldl', label: 'State house district', swatch: 'dotted' },
-  { type: 'vtd', label: 'Precinct', swatch: 'fill' },
+  { type: 'cd', label: 'Congressional district', short: 'Congress', swatch: 'solid' },
+  { type: 'sldu', label: 'State senate district', short: 'State Senate', swatch: 'dashed' },
+  { type: 'sldl', label: 'State house district', short: 'State House', swatch: 'dotted' },
+  { type: 'vtd', label: 'Precinct', short: 'Precinct', swatch: 'fill' },
 ];
 
 /** Explore-mode layer selector. */
@@ -24,9 +24,7 @@ export const EXPLORE_LAYERS = [
   { type: 'vtd', label: 'Precincts' },
 ];
 
-/** Rating buckets (same as `finalColorBucket`) and the legacy map's colors. */
-export const RATING_COLORS = { green: '#5cc840', orange: '#e88c28', red: '#e8503e' };
-const UNRATED = '#d4ad52';
+const GOLD = '#d4ad52';
 
 const OUTLINE = {
   cd: { color: '#f0d060', width: 3.5 },
@@ -80,14 +78,31 @@ export function maskFeature(stateGeometry) {
 
 export const personalSourceId = (type) => `mine-${type}`;
 
-/** Layers for the visitor's own boundaries (GeoJSON sources `mine-<type>`), drawn above the basemap. */
-export function personalLayers(types) {
+export const personalHitLayerId = (type) => `mine-${type}-hit`;
+
+/** The tint of a personal level's hit layer: a light wash on the selected level (stronger on hover), none on the rest. */
+export const personalHitOpacity = (active) => (active ? hoverOr(0.2, 0.07) : 0);
+
+/**
+ * Layers for the visitor's own boundaries (GeoJSON sources `mine-<type>`), drawn above the basemap. Each level has a
+ * fill "hit" layer under the outlines, so the selected level can be tapped to open who represents it.
+ */
+export function personalLayers(types, activeLevel = 'cd') {
   const out = [];
   if (types.includes('state')) {
     out.push({ id: 'mine-mask', type: 'fill', source: 'mine-mask', paint: { 'fill-color': '#0f0d08', 'fill-opacity': 0.55 } });
   }
   if (types.includes('vtd')) {
-    out.push({ id: 'mine-vtd-fill', type: 'fill', source: personalSourceId('vtd'), paint: { 'fill-color': '#d4ad52', 'fill-opacity': 0.16 } });
+    out.push({ id: 'mine-vtd-fill', type: 'fill', source: personalSourceId('vtd'), paint: { 'fill-color': GOLD, 'fill-opacity': 0.16 } });
+  }
+  for (const type of ['cd', 'sldu', 'sldl', 'vtd']) {
+    if (!types.includes(type)) continue;
+    out.push({
+      id: personalHitLayerId(type),
+      type: 'fill',
+      source: personalSourceId(type),
+      paint: { 'fill-color': GOLD, 'fill-opacity': personalHitOpacity(type === activeLevel) },
+    });
   }
   for (const type of ['vtd', 'sldl', 'sldu', 'cd']) {
     if (!types.includes(type)) continue;
@@ -113,9 +128,8 @@ export function tilesSource(tiles) {
 const selectedOr = (selected, fallback) => ['case', ['boolean', ['feature-state', 'selected'], false], selected, fallback];
 const hoverOr = (hover, fallback) => ['case', ['boolean', ['feature-state', 'hover'], false], hover, fallback];
 
-/** Explore layers for one boundary type; `cd` is colored by its rating bucket via feature-state. */
+/** Explore layers for one boundary type: gold outlines, a light fill on hover and selection. */
 export function exploreLayers(type) {
-  const ratingColor = ['match', ['feature-state', 'bucket'], 'green', RATING_COLORS.green, 'orange', RATING_COLORS.orange, 'red', RATING_COLORS.red, UNRATED];
   const isCd = type === 'cd';
   const minzoom = type === 'vtd' ? PRECINCT_MIN_ZOOM : 0;
   return [
@@ -126,8 +140,8 @@ export function exploreLayers(type) {
       'source-layer': type,
       minzoom,
       paint: {
-        'fill-color': isCd ? ratingColor : UNRATED,
-        'fill-opacity': selectedOr(0.42, hoverOr(0.3, isCd ? ['case', ['to-boolean', ['feature-state', 'bucket']], 0.18, 0.05] : 0.04)),
+        'fill-color': GOLD,
+        'fill-opacity': selectedOr(0.35, hoverOr(0.22, 0.04)),
       },
     },
     {
@@ -137,7 +151,7 @@ export function exploreLayers(type) {
       'source-layer': type,
       minzoom,
       paint: {
-        'line-color': selectedOr('#fff2d0', isCd ? ratingColor : '#b89838'),
+        'line-color': selectedOr('#fff2d0', isCd ? GOLD : '#b89838'),
         'line-width': selectedOr(3, hoverOr(2, type === 'vtd' ? 0.6 : 1)),
         'line-opacity': selectedOr(1, 0.7),
       },

@@ -53,12 +53,45 @@ describe('AfiMap', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Explore the map' }));
     expect(onModeChange).toHaveBeenCalledWith('explore');
-    rerender(<AfiMap mode="explore" personal={PERSONAL} tiles={TILES} onModeChange={onModeChange} ratings={{ 'TX-37': { final: 0.9 } }} />);
+    rerender(<AfiMap mode="explore" personal={PERSONAL} tiles={TILES} onModeChange={onModeChange} />);
     await waitFor(() => expect(map.sources.boundaries).toBeTruthy());
     expect(map.sources.boundaries).toEqual({ type: 'vector', url: `pmtiles://${TILES.url}`, promoteId: 'key' });
-    expect(map.featureState.get('cd:TX-37')).toEqual({ bucket: 'green' });
     expect(map.getLayer('mine-cd-line').layout.visibility).toBe('none');
+    expect(map.getLayer('explore-cd-line').layout.visibility).toBe('visible');
+    expect(map.getLayer('explore-state-line').layout.visibility).toBe('visible');
+    // Congressional districts are plain gold now, not colored by rating.
+    expect(JSON.stringify(map.getLayer('explore-cd-fill').paint)).not.toContain('bucket');
     expect(screen.getByRole('button', { name: 'Back to my area' })).toBeTruthy();
+
+    // Back to My Area: only the visitor's own districts, no Explore boundaries.
+    rerender(<AfiMap mode="personal" personal={PERSONAL} tiles={TILES} onModeChange={onModeChange} />);
+    await waitFor(() => expect(map.getLayer('mine-cd-line').layout.visibility).toBe('visible'));
+    const explore = map.layers.filter((l) => l.id.startsWith('explore-'));
+    expect(explore.length).toBeGreaterThan(0);
+    expect(explore.every((l) => l.layout?.visibility === 'none')).toBe(true);
+  });
+
+  it('in personal mode opens the selected level’s district when it is tapped', async () => {
+    const onSelect = vi.fn();
+    render(<AfiMap mode="personal" personal={PERSONAL} tiles={TILES} onSelect={onSelect} />);
+    await waitFor(() => expect(maps[0].getLayer('mine-sldu-hit')).toBeTruthy());
+    const map = maps[0];
+    map.rendered = {
+      'mine-cd-hit': [{ properties: { key: 'TX-37', name: 'TX-37 name' } }],
+      'mine-sldu-hit': [{ properties: { key: 'TX-U-14', name: 'TX-U-14 name' } }],
+    };
+    map.fire('click', { point: { x: 10, y: 10 } });
+    expect(onSelect).toHaveBeenLastCalledWith({ type: 'cd', key: 'TX-37', name: 'TX-37 name' });
+
+    await userEvent.click(screen.getByRole('button', { name: /State senate district/ }));
+    expect(map.getLayer('mine-sldu-hit').paint['fill-opacity']).not.toBe(0);
+    expect(map.getLayer('mine-cd-hit').paint['fill-opacity']).toBe(0);
+    map.fire('click', { point: { x: 10, y: 10 } });
+    expect(onSelect).toHaveBeenLastCalledWith({ type: 'sldu', key: 'TX-U-14', name: 'TX-U-14 name' });
+
+    map.rendered = {};
+    map.fire('click', { point: { x: 500, y: 500 } });
+    expect(onSelect).toHaveBeenCalledTimes(2);
   });
 
   it('enters Explore when the visitor zooms out well past the personal view', async () => {

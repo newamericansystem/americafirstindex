@@ -6,7 +6,6 @@ import { useConfig } from '../../lib/config';
 import { clearLocation, peekSavedLocation, refreshSavedLocation } from '../../lib/location';
 import { useSession } from '../../lib/session';
 import { loadEndorsements } from '../../data/endorsements';
-import { loadHouseRatings } from '../../data/congress';
 import LocationPrompt from '../../components/LocationPrompt';
 import SiteHeader from '../../components/SiteHeader/SiteHeader';
 import CandidateCarousel from '../../components/districts/CandidateCarousel';
@@ -83,7 +82,6 @@ export default function HomePage() {
   const [focus, setFocus] = useState(deepType ? { type: deepType, key: deepKey, seq: 0 } : null);
   const [endorsed, setEndorsed] = useState([]);
   const [loadingEndorsed, setLoadingEndorsed] = useState(true);
-  const [ratings, setRatings] = useState(null);
   const [settledUrl, setSettledUrl] = useState(null);
   const focusSeq = useRef(0);
   // The location saved in this browser, read once without waiting for the config: while it is being re-resolved the
@@ -152,8 +150,7 @@ export default function HomePage() {
     (config.loading || !sessionSettled || (flagOn && (!savedChecked || (requestUrl != null && settledUrl !== requestUrl))));
   const effectiveMode = hasLocation ? mode : locationPending ? 'personal' : 'explore';
 
-
-  // Endorsements (carousel and the endorsed panel) and ratings (map colors) for Explore.
+  // Endorsements (carousel and the endorsed panel) for Explore.
   useEffect(() => {
     loadEndorsements()
       .catch(() => [])
@@ -162,9 +159,6 @@ export default function HomePage() {
         setLoadingEndorsed(false);
       });
   }, []);
-  useEffect(() => {
-    if (effectiveMode === 'explore' && !ratings) loadHouseRatings().then(setRatings, () => setRatings({}));
-  }, [effectiveMode, ratings]);
 
   const endorsedByKey = useMemo(() => new Map(endorsed.map((c) => [c.distKey, c])), [endorsed]);
   const panels = useDistrictPanel({ endorsedByKey });
@@ -265,7 +259,6 @@ export default function HomePage() {
               personal={personal}
               tiles={settings['map.tiles'] ?? null}
               basemap={settings['map.basemap'] ?? null}
-              ratings={ratings}
               focus={focus}
               onSelect={({ type, key, name }) => panels.open(type, key, name)}
             />
