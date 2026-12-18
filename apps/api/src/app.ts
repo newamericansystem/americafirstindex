@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { CongressClient, type CongressSource } from '@afi/congress';
+import { OpenStatesClient } from '@afi/openstates';
 import type { Config } from './config.ts';
 import { createDbClient, type Db } from './db/client.ts';
 import corsPlugin from './plugins/cors.ts';
@@ -16,6 +17,8 @@ import boundaryRoutes from './routes/boundaries.ts';
 import authRoutes from './routes/auth.ts';
 import meRoutes from './routes/me.ts';
 import myDistrictRoutes from './routes/my-district.ts';
+import legislationRoutes from './routes/legislation.ts';
+import lobbyingRoutes from './routes/lobbying.ts';
 import adminRoutes from './routes/admin/index.ts';
 import userAuthPlugin from './plugins/user-auth.ts';
 import { createMailer, type Mailer } from './services/mailer.ts';
@@ -32,6 +35,8 @@ declare module 'fastify' {
     db: Db;
     /** Null when no Congress.gov key is configured (local dev); routes then serve stored data only. */
     congress: CongressSource | null;
+    /** Null without OPENSTATES_API_KEY; admin bill search then finds stored state bills only. */
+    openStates: OpenStatesClient | null;
     /** Null when no storage account or Azurite connection is configured. */
     media: MediaService | null;
     lookup: LookupService;
@@ -45,6 +50,7 @@ export type BuildAppOptions = {
   config: Config;
   logger?: boolean;
   congressClient?: CongressSource | null;
+  openStatesClient?: OpenStatesClient | null;
   /** Signing keys for admin tokens; tests pass a local JWKS instead of Entra's. */
   adminJwks?: JWTVerifyGetKey;
   /** Log destination; tests capture it to assert what is (and is not) logged. */
@@ -74,10 +80,18 @@ function defaultCongressClient(app: FastifyInstance, config: Config): CongressSo
   return new CongressClient({ apiKey });
 }
 
+function defaultOpenStatesClient(config: Config): OpenStatesClient | null {
+  const apiKey = config.OPENSTATES_API_KEY;
+  if (!apiKey || apiKey.startsWith('@Microsoft.KeyVault')) return null;
+  // Only admin bill searches use it (rarely); the token bucket keeps it under the key's per-minute limit.
+  return new OpenStatesClient({ apiKey, perMinute: 10, maxRequests: Number.MAX_SAFE_INTEGER });
+}
+
 export async function buildApp({
   config,
   logger = true,
   congressClient,
+  openStatesClient,
   adminJwks,
   logStream,
   lookupFetch,
@@ -100,6 +114,7 @@ export async function buildApp({
   app.decorate('config', config);
   app.decorate('db', db);
   app.decorate('congress', congressClient !== undefined ? congressClient : defaultCongressClient(app, config));
+  app.decorate('openStates', openStatesClient !== undefined ? openStatesClient : defaultOpenStatesClient(config));
   app.decorate('media', createMediaService(config));
   app.decorate('lookup', createLookupService({ db, config, log: app.log, fetch: lookupFetch }));
   app.decorate('mailer', createMailer({ db, config, log: app.log, transport: emailTransport }));
@@ -124,6 +139,8 @@ export async function buildApp({
   await app.register(authRoutes);
   await app.register(meRoutes);
   await app.register(myDistrictRoutes);
+  await app.register(legislationRoutes);
+  await app.register(lobbyingRoutes);
   await app.register(adminRoutes, { prefix: '/v1/admin', verify: adminVerifier(config, adminJwks) });
 
   return app;

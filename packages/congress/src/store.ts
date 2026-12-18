@@ -226,9 +226,9 @@ export async function refreshMemberBills(
   bioguideId: string,
   { limit = 20, signal }: RequestOptions & { limit?: number } = {},
 ): Promise<number> {
-  const [sponsored, cosponsored] = await Promise.all([
+  const [sponsored = [], cosponsored = []] = await Promise.all([
     client.getSponsoredLegislation(bioguideId, { limit, signal }),
-    client.getCosponsoredLegislation?.(bioguideId, { limit, signal }) ?? Promise.resolve([]),
+    client.getCosponsoredLegislation?.(bioguideId, { limit, signal }),
   ]);
   const rows = new Map<string, { row: FederalBillRow; role: 'sponsor' | 'cosponsor' }>();
   for (const [list, role] of [
