@@ -11,6 +11,8 @@ import userAdminRoutes from './users.ts';
 import localOfficialAdminRoutes from './local-officials.ts';
 import trackedBillAdminRoutes from './tracked-bills.ts';
 import ldaAdminRoutes from './lda.ts';
+import electionAdminRoutes from './elections.ts';
+import emailAdminRoutes from './email.ts';
 
 /** Everything under `/v1/admin`: bearer-token auth, role checks, no caching, no cookies. */
 const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = async (app, { verify }) => {
@@ -55,6 +57,8 @@ const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = a
   await app.register(localOfficialAdminRoutes);
   await app.register(trackedBillAdminRoutes);
   await app.register(ldaAdminRoutes);
+  await app.register(electionAdminRoutes);
+  await app.register(emailAdminRoutes);
 };
 
 export default adminRoutes;

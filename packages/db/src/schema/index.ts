@@ -8,3 +8,5 @@ export * from './users.ts';
 export * from './officials.ts';
 export * from './bills.ts';
 export * from './lobbying.ts';
+export * from './elections.ts';
+export * from './email.ts';

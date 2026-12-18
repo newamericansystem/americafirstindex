@@ -106,6 +106,20 @@
       "when": 1797602659787,
       "tag": "0014_lda_contrib_filer_index",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797608432169,
+      "tag": "0015_elections_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797608432484,
+      "tag": "0016_email_settings",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import { HttpError } from '../lib/http-errors.ts';
 import { toPublicEndorsement } from './endorsements.ts';
 import { toResponse as memberSummary } from './members.ts';
 import { toNumber } from '../services/ratings.ts';
+import { todayYmd, upcomingElections } from '../services/elections.ts';
 
 const LEVELS = ['cd', 'sldu', 'sldl', 'county', 'vtd'] as const;
 type Level = (typeof LEVELS)[number];
@@ -212,6 +213,9 @@ export async function buildMyDistrict(
     )
     .orderBy(sql`${localOfficials.countyKey} IS NULL`, asc(localOfficials.sortOrder), asc(localOfficials.officeTitle));
 
+  // 7. Upcoming published elections: statewide ones, and district-scoped ones covering one of these boundaries.
+  const electionItems = await upcomingElections(db, keys.state, todayYmd(), LEVELS.map((l) => byType.get(l)?.key));
+
   return {
     location: {
       zip: location.zip,
@@ -256,7 +260,7 @@ export async function buildMyDistrict(
         imageUrl: o.imageUrl,
       })),
     },
-    elections: [] as unknown[], // step 10
+    elections: electionItems,
     notices: [] as unknown[], // step 11
   };
 }

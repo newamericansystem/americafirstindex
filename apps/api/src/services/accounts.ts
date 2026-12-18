@@ -1,7 +1,8 @@
-import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   authTokens,
   consents,
+  emailMessages,
   emailSuppressions,
   sessions,
   siteSettings,
@@ -242,6 +243,11 @@ export async function deleteUser(db: Db, userId: string, actor: AuditEntry['acto
     const [user] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).for('update');
     if (!user) return null;
     await tx.insert(emailSuppressions).values({ emailHash: emailHash(user.email), reason: 'deleted' }).onConflictDoNothing();
+    // email_messages.user_id is ON DELETE SET NULL; clear the address and template data first so none remain.
+    await tx
+      .update(emailMessages)
+      .set({ toEmail: null, templateData: null })
+      .where(or(eq(emailMessages.userId, userId), eq(emailMessages.toEmail, user.email)));
     await tx.delete(users).where(eq(users.id, userId));
     await audit(tx, { actor, action: 'user.delete', entity: 'user', entityId: userId, ip });
     return user.email;

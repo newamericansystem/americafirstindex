@@ -203,10 +203,10 @@ Routes (Mailer or Admin): `GET /v1/admin/email/messages?status=&category=&campai
 
 ## Verification
 
-- [ ] Tests: token sign/verify and tamper rejection; one-click unsubscribe; preference checks and suppression in `sendEmail`;
+- [x] Tests: token sign/verify and tamper rejection; one-click unsubscribe; preference checks and suppression in `sendEmail`;
       idempotency (same queue message twice sends once); dedupe on re-running the scheduler; timezone selection
       (freeze time at several UTC hours); deadline/boundary matching for special elections; `.ics` validity (parse with `ical.js` in tests).
-- [ ] Local: create a TEST election with a registration deadline 3 days out, set `sendHourLocal` to the current local hour, run the
+- [x] Local: create a TEST election with a registration deadline 3 days out, set `sendHourLocal` to the current local hour, run the
       scheduler via the jobs CLI, see the email in Mailpit, click one-click unsubscribe (simulate with `curl -X POST`), re-run: no new email.
 - [ ] Dev: same flow with ACS; confirm delivery events update rows to `delivered`; send to a deliberately invalid address
       at a real domain and confirm `bounced` + suppression.
@@ -219,6 +219,26 @@ Routes (Mailer or Admin): `GET /v1/admin/email/messages?status=&category=&campai
 - [ ] Staff manage election dates per state in the admin panel (no dates are hard-coded).
 - [ ] Reminder emails send automatically at the configured local hour without duplicates.
 - [ ] Every non-transactional email has a working one-click unsubscribe and postal address.
+
+## Implementation notes (2026-12-18)
+
+- **Human inputs:** the postal address in `email.footer` is the one the human supplied (migration 0016). The prod ACS
+  sending-limit increase was not confirmed, so the queue settings stay at the plan's conservative values.
+- **Unsubscribe tokens** carry a preference key (`election_reminders`, `action_alerts`, `newsletter`) or `all`, not the
+  email category: `electionReminder` maps to election reminders, `addressNudge` to action alerts. Step 11 campaigns pick
+  `action_alerts` or `newsletter`.
+- **Pipeline code** lives in `@afi/email/pipeline` (queue, enqueue, `sendQueuedEmail`, delivery reports, scheduler);
+  the templates stay importable without the database. Sending claims a row with `UPDATE … WHERE status = 'queued'`,
+  so duplicate queue messages send once. A retryable error gives the claim back; the fifth delivery marks it failed.
+  `scheduleReminders` also re-enqueues rows left `queued` for 30+ minutes.
+- **Sending refuses** non-transactional mail while `email.footer.postalAddress` is blank (status `failed`).
+- **Transactional log rows** store `user_id = null`; account deletion clears `to_email`/`template_data` both by user
+  id and by address. The account-deleted notice is logged without an address.
+- **Local:** without Azure Functions Core Tools, `npm run job -w @afi/jobs -- sendQueued` sends queued rows straight
+  from the database (same code path as `sendEmail`). `npm run seed:test-elections -w @afi/api -- TX` seeds fake TEST
+  elections (refuses in prod).
+- **Event Grid:** `deploy-env.yml` creates system topic `evgt-acs-{env}` and subscription `email-delivery-reports` after
+  the jobs deploy. Still to verify in dev that report `messageId` equals the `beginSend` operation id.
 
 ## Rollback
 

@@ -99,6 +99,30 @@ jobs:
           package: artifacts/jobs
           remote-build: false
 
+      # Step 10: ACS delivery reports → the emailEvents function. Idempotent; the function must exist first.
+      - name: Subscribe emailEvents to ACS delivery reports
+        run: |
+          set -euo pipefail
+          ACS_ID=$(az resource list -g "$AZURE_RG" --resource-type Microsoft.Communication/CommunicationServices --query '[0].id' -o tsv)
+          FUNC_ID=$(az functionapp show -g "$AZURE_RG" -n "$FUNC_APP" --query id -o tsv)
+          TOPIC="evgt-acs-${{ inputs.environment }}"
+          if ! az eventgrid system-topic show -g "$AZURE_RG" -n "$TOPIC" -o none 2>/dev/null; then
+            az eventgrid system-topic create -g "$AZURE_RG" -n "$TOPIC" --location global \
+              --topic-type Microsoft.Communication.CommunicationServices --source "$ACS_ID" -o none
+          fi
+          # The function's trigger can take a minute to register after a deploy; retry while it does.
+          for attempt in 1 2 3 4 5 6; do
+            if az eventgrid system-topic event-subscription create -g "$AZURE_RG" --system-topic-name "$TOPIC" \
+                 -n email-delivery-reports --endpoint-type azurefunction --endpoint "$FUNC_ID/functions/emailEvents" \
+                 --included-event-types Microsoft.Communication.EmailDeliveryReportReceived -o none; then
+              echo "Event subscription ready"; exit 0
+            fi
+            echo "emailEvents not registered yet (attempt $attempt); waiting"
+            sleep 20
+          done
+          echo "::error::Could not subscribe emailEvents to ACS delivery reports"
+          exit 1
+
       - name: Get Static Web Apps deploy token
         run: |
           set -euo pipefail

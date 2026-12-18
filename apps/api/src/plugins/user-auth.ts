@@ -56,13 +56,19 @@ const isPublicApi = (url: string) => url.startsWith('/v1/') && !url.startsWith('
  * CSRF: every unsafe request needs `x-afi-csrf: 1` and an allowed `Origin`. The custom header forces a CORS
  * preflight, which other sites fail, and the Origin check covers browsers that would skip it.
  */
+/**
+ * Email links: authorized by a signed token in the query, never by cookies, and called by mail clients (RFC 8058
+ * one-click) that send no Origin or custom header. A forged cross-site request can do nothing a token holder can't.
+ */
+const isTokenAuthed = (url: string) => url.startsWith('/v1/email/');
+
 export default fp<{ config: Config }>(async (app, { config }) => {
   const isAllowedOrigin = createOriginMatcher(config);
   app.decorateRequest('user', null);
   app.decorateRequest('sessionId', null);
 
   app.addHook('onRequest', async (req: FastifyRequest) => {
-    if (SAFE_METHODS.has(req.method) || !isPublicApi(req.url)) return;
+    if (SAFE_METHODS.has(req.method) || !isPublicApi(req.url) || isTokenAuthed(req.url)) return;
     const origin = req.headers.origin;
     if (req.headers[CSRF_HEADER] !== '1' || !origin || !isAllowedOrigin(origin)) {
       throw forbidden('Cross-site request blocked');

@@ -9,6 +9,10 @@ import { bills, trackedBills } from '@afi/db';
 import { parseFederalBillId } from '@afi/shared';
 import { eq, ne } from 'drizzle-orm';
 import { mediaStore } from './lib/media.ts';
+import { emailQueue, sendDeps } from './lib/email.ts';
+import { addressNudge, requeueStale, scheduleReminders, sendQueuedEmail } from '@afi/email/pipeline';
+import { emailMessages } from '@afi/db';
+import { asc } from 'drizzle-orm';
 
 /** Handlers shared by the timer functions and the local CLI. */
 export const tasks = {
@@ -143,6 +147,54 @@ export const tasks = {
     const result = await reresolveUsers(getDb());
     log.info('reresolveUsers finished', result);
     return result;
+  },
+
+  /** Hourly: queues election reminders for time zones where it is now the send hour; re-enqueues stale messages. */
+  async scheduleReminders(log: Logger) {
+    const queue = emailQueue();
+    if (!queue) {
+      log.warn('scheduleReminders skipped: no storage configured for the email queue');
+      return null;
+    }
+    const result = await scheduleReminders(getDb(), queue, { log });
+    const requeued = await requeueStale(getDb(), queue);
+    log.info('scheduleReminders finished', { queued: result.queued, requeued });
+    return { ...result, requeued };
+  },
+
+  /** Weekly: the one-time "add your address" email to ZIP-only users. */
+  async addressNudge(log: Logger) {
+    const queue = emailQueue();
+    if (!queue) {
+      log.warn('addressNudge skipped: no storage configured for the email queue');
+      return null;
+    }
+    return addressNudge(getDb(), queue, { log });
+  },
+
+  /**
+   * Local CLI only: sends every `queued` message straight from the database, for when the Functions host
+   * (and its queue trigger) isn't running. Same code path as the `sendEmail` function.
+   */
+  async sendQueued(log: Logger) {
+    const setup = sendDeps();
+    if ('missing' in setup) {
+      log.warn(`sendQueued skipped: ${setup.missing} is not set`);
+      return null;
+    }
+    const rows = await getDb()
+      .select({ id: emailMessages.id })
+      .from(emailMessages)
+      .where(eq(emailMessages.status, 'queued'))
+      .orderBy(asc(emailMessages.createdAt))
+      .limit(500);
+    const outcomes: Record<string, number> = {};
+    for (const { id } of rows) {
+      const outcome = await sendQueuedEmail(setup.deps, id, { finalAttempt: true });
+      outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+    }
+    log.info('sendQueued finished', outcomes);
+    return outcomes;
   },
 } satisfies Record<string, (log: Logger) => Promise<unknown>>;
 

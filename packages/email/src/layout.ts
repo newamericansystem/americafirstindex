@@ -58,3 +58,23 @@ export const standardFooter = (ctx: EmailContext) =>
 
 export const textFooter = (ctx: EmailContext) =>
   `You received this email because someone entered this address at ${ctx.siteName}. If that wasn't you, you can ignore it.\nPrivacy Policy: ${ctx.webOrigin}/privacy`;
+
+/** Footer fields from the `email.footer` site setting. */
+export type FooterSettings = { orgName: string; postalAddress: string };
+
+/**
+ * Footer for every non-transactional email: why they got it, a visible unsubscribe/preferences link, and the
+ * organization's postal address (CAN-SPAM).
+ */
+export function marketingFooter(ctx: EmailContext, footer: FooterSettings, { preferencesUrl, reason }: { preferencesUrl: string; reason: string }) {
+  const address = escapeHtml(footer.postalAddress).replace(/\r?\n/g, '<br>');
+  return [
+    `${escapeHtml(reason)}`,
+    `<a href="${escapeHtml(preferencesUrl)}" style="color:${MUTED}">Unsubscribe or change your email preferences</a>`,
+    `<br><br>${escapeHtml(footer.orgName)}<br>${address}`,
+  ].join(' ');
+}
+
+export function marketingTextFooter(footer: FooterSettings, { preferencesUrl, reason }: { preferencesUrl: string; reason: string }) {
+  return `${reason}\nUnsubscribe or change your email preferences: ${preferencesUrl}\n\n${footer.orgName}\n${footer.postalAddress}`;
+}

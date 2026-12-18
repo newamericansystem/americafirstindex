@@ -270,10 +270,77 @@ export function LocalOfficialsSection({ officials, contactEmail }) {
   );
 }
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
+const todayLocal = () => new Date().toLocaleDateString('en-CA');
+const daysUntil = (ymd, today) => Math.round((Date.parse(`${ymd}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+const longDate = (ymd) =>
+  new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+function countdown(days) {
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return `In ${days} days`;
+}
+
+function ElectionCard({ election, today, featured }) {
+  const days = daysUntil(election.electionDate, today);
+  return (
+    <article className={`hm-card hm-election${featured ? ' hm-election-next' : ''}`}>
+      <div className="hm-election-head">
+        <div>
+          <h3 className="hm-election-name">{election.name}</h3>
+          <p className="hm-muted">{longDate(election.electionDate)}</p>
+        </div>
+        <p className="hm-election-countdown" aria-label={`${countdown(days)} until ${election.name}`}>
+          {countdown(days)}
+        </p>
+      </div>
+      {election.description && <p>{election.description}</p>}
+      {featured && election.deadlines.length > 0 && (
+        <ul className="hm-deadlines">
+          {election.deadlines.map((d) => {
+            const past = d.date < today;
+            return (
+              <li key={d.id} className={past ? 'hm-deadline-past' : undefined}>
+                <span className="hm-deadline-date">{longDate(d.date)}</span>
+                <span>
+                  {d.label}
+                  {d.timeNote && <span className="hm-muted"> · {d.timeNote}</span>}
+                  {past && <span className="hm-sr"> (passed)</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="hm-election-links">
+        <a href={`${API_BASE}/v1/elections/${election.id}.ics`} download>
+          Add to calendar
+        </a>
+        <a href={election.voterInfoUrl} target="_blank" rel="noopener noreferrer">
+          Official voter info
+        </a>
+      </p>
+    </article>
+  );
+}
+
+/** Next election with its deadlines and countdown, then any later ones. Dates come only from staff-published data. */
 export function UpcomingElectionsSection({ elections, stateName }) {
+  const today = todayLocal();
+  const [next, ...later] = elections ?? [];
   return (
     <Section id="elections" title="Upcoming Elections">
-      {elections?.length ? null : <p className="hm-muted">Election dates for {stateName} are coming soon.</p>}
+      {!next ? (
+        <p className="hm-muted">Election dates for {stateName} are coming soon.</p>
+      ) : (
+        <div className="hm-elections">
+          <ElectionCard election={next} today={today} featured />
+          {later.map((e) => (
+            <ElectionCard key={e.id} election={e} today={today} />
+          ))}
+        </div>
+      )}
     </Section>
   );
 }
