@@ -1,14 +1,14 @@
 import { afterAll, beforeEach, describe, expect, it, inject, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { createDb, memberBills, members } from '@afi/db';
-import { refreshMemberBills, syncMemberBills, syncMembers, type CongressSource, type Logger } from '../src/store.ts';
+import { billSponsors, bills, createDb, members } from '@afi/db';
+import { refreshFederalBill, refreshMemberBills, syncMemberBills, syncMembers, type CongressSource, type Logger } from '../src/store.ts';
 import { fixture, listMember } from './fixtures.ts';
 
 const { pool, db } = createDb(inject('databaseUrl'), { max: 2 });
 afterAll(() => pool.end());
 
 beforeEach(async () => {
-  await db.execute(sql`TRUNCATE members CASCADE`);
+  await db.execute(sql`TRUNCATE members, bills CASCADE`);
 });
 
 const log: Logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -111,21 +111,56 @@ describe('syncMembers', () => {
 });
 
 describe('member bills', () => {
-  it('upserts sponsored bills and stamps billsSyncedAt', async () => {
+  it('upserts sponsored and cosponsored bills and stamps billsSyncedAt', async () => {
     await syncMembers(db, source(allListed()), { log, minSeenToRetire: 1, detailBatch: 0 });
-    expect(await refreshMemberBills(db, source([]), 'L000595')).toBe(3);
-    expect(await refreshMemberBills(db, source([]), 'L000595')).toBe(3); // idempotent
+    const withCosponsored = source([], {
+      getCosponsoredLegislation: async () => [
+        { congress: 119, type: 'HR', number: '42', title: 'A cosponsored bill', introducedDate: '2026-01-05', latestAction: { actionDate: '2026-01-06', text: 'Referred.' } },
+        { congress: 119, amendmentNumber: '7' }, // amendments have no bill number and are skipped
+      ],
+    });
+    expect(await refreshMemberBills(db, withCosponsored, 'L000595')).toBe(4);
+    expect(await refreshMemberBills(db, withCosponsored, 'L000595')).toBe(4); // idempotent
 
-    const bills = await db.select().from(memberBills).where(eq(memberBills.bioguideId, 'L000595'));
-    expect(bills).toHaveLength(3);
-    expect(bills.find((b) => b.billNumber === '7593')).toMatchObject({
-      congress: 119,
-      billType: 'HR',
+    const sponsors = await db.select().from(billSponsors).where(eq(billSponsors.personId, 'L000595'));
+    expect(sponsors).toHaveLength(4);
+    expect(sponsors.filter((s) => s.role === 'cosponsor').map((s) => s.billId)).toEqual(['us-119-hr-42']);
+    const [bill] = await db.select().from(bills).where(eq(bills.id, 'us-119-hr-7593'));
+    expect(bill).toMatchObject({
+      jurisdiction: 'us',
+      session: '119',
+      identifier: 'H.R. 7593',
       introducedDate: '2026-02-17',
+      source: 'congress',
       url: 'https://www.congress.gov/bill/119th-congress/house-bill/7593',
     });
     const [m] = await db.select().from(members).where(eq(members.bioguideId, 'L000595'));
     expect(m!.billsSyncedAt).toBeInstanceOf(Date);
+  });
+
+  it('refreshes one bill with its policy area and known sponsors', async () => {
+    await syncMembers(db, source(allListed()), { log, minSeenToRetire: 1, detailBatch: 0 });
+    const client = source([], {
+      getBill: async (congress, type, number) =>
+        number === '9'
+          ? {
+              congress,
+              type: type.toUpperCase(),
+              number,
+              title: 'Border Act',
+              introducedDate: '2025-03-01',
+              latestAction: { actionDate: '2025-04-01', text: 'Passed House.' },
+              policyArea: { name: 'Immigration' },
+              sponsors: [{ bioguideId: 'L000595' }, { bioguideId: 'Z999999' }],
+            }
+          : null,
+    });
+    expect(await refreshFederalBill(db, client, { congress: 119, billType: 'HR', billNumber: '9' })).toBe(true);
+    expect(await refreshFederalBill(db, client, { congress: 119, billType: 'HR', billNumber: '10' })).toBe(false);
+    const [bill] = await db.select().from(bills).where(eq(bills.id, 'us-119-hr-9'));
+    expect(bill).toMatchObject({ subjects: ['Immigration'], latestActionText: 'Passed House.' });
+    const sponsors = await db.select().from(billSponsors).where(eq(billSponsors.billId, 'us-119-hr-9'));
+    expect(sponsors.map((s) => s.personId)).toEqual(['L000595']); // unknown members are not stored
   });
 
   it('syncs the least recently synced current members and counts failures', async () => {

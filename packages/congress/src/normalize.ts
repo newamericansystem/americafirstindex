@@ -1,4 +1,4 @@
-import { STATE_NAMES, toMapDistKey } from '@afi/shared';
+import { STATE_NAMES, federalBillId, federalBillIdentifier, toMapDistKey } from '@afi/shared';
 
 export type Chamber = 'house' | 'senate';
 
@@ -220,4 +220,48 @@ export function normalizeBill(raw: any): NormalizedBill | null {
     latestActionDate: str(raw.latestAction?.actionDate),
     url: congressGovBillUrl(congress, billType, billNumber),
   };
+}
+
+/** Columns of a `bills` row for a federal bill. */
+export type FederalBillRow = {
+  id: string;
+  jurisdiction: 'us';
+  session: string;
+  identifier: string;
+  title: string;
+  subjects: string[] | null;
+  introducedDate: string | null;
+  latestActionText: string | null;
+  latestActionDate: string | null;
+  url: string | null;
+  source: 'congress';
+  sourceId: null;
+};
+
+export function toBillRow(b: NormalizedBill, subjects: string[] | null = null): FederalBillRow {
+  return {
+    id: federalBillId(b.congress, b.billType, b.billNumber),
+    jurisdiction: 'us',
+    session: String(b.congress),
+    identifier: federalBillIdentifier(b.billType, b.billNumber),
+    title: b.title,
+    subjects,
+    introducedDate: b.introducedDate,
+    latestActionText: b.latestActionText,
+    latestActionDate: b.latestActionDate,
+    url: b.url,
+    source: 'congress',
+    sourceId: null,
+  };
+}
+
+/** `/bill/{congress}/{type}/{number}` → a `bills` row plus its sponsors' bioguide IDs; null if unusable. */
+export function normalizeBillDetail(raw: any): { row: FederalBillRow; sponsors: string[] } | null {
+  const bill = normalizeBill(raw);
+  if (!bill) return null;
+  const policyArea = str(raw?.policyArea?.name);
+  const sponsors = (Array.isArray(raw?.sponsors) ? raw.sponsors : [])
+    .map((s: any) => str(s?.bioguideId))
+    .filter((id: string | null): id is string => !!id);
+  return { row: toBillRow(bill, policyArea ? [policyArea] : null), sponsors };
 }
