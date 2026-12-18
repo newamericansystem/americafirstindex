@@ -83,12 +83,25 @@ export class FakeMap {
     const k = `${target.sourceLayer ?? target.source}:${target.id}`;
     this.featureState.set(k, { ...this.featureState.get(k), ...state });
   }
+  /** Animates to the next zoom in `fitZooms` (tests set it), or stays put; a new fit interrupts one in progress. */
   fitBounds(bounds) {
+    this.stop();
     this.fits.push(bounds);
-    setTimeout(() => {
-      this.fire('moveend');
+    const zoom = this.fitZooms?.length ? this.fitZooms.shift() : this.zoom;
+    this.animation = setTimeout(() => {
+      this.animation = null;
+      this.zoom = zoom;
       this.fire('zoomend');
+      this.fire('moveend');
     }, 0);
+  }
+  /** Like MapLibre's: ends a running animation where it is, firing its end events at once. */
+  stop() {
+    if (!this.animation) return;
+    clearTimeout(this.animation);
+    this.animation = null;
+    this.fire('zoomend');
+    this.fire('moveend');
   }
   getZoom() {
     return this.zoom;

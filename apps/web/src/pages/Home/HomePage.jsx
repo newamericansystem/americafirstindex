@@ -207,6 +207,10 @@ export default function HomePage() {
       ? [peek.names?.county, peek.keys?.cd].filter(Boolean).join(' · ')
       : null;
   const showPrompt = flagOn && savedChecked && !locationPending && !hasLocation && !userHasLocation && !deepKey && !promptDismissed;
+  // Until we know whether the prompt shows, hold its place (phones put it below the map), so it doesn't push the page.
+  const promptUndecided =
+    !showPrompt && !locationPending && !hasLocation && !userHasLocation && !deepKey && !promptDismissed &&
+    (config.loading || !sessionSettled || !savedChecked);
   const reconfirm = (needsConfirm || user?.needsReconfirm) && flagOn;
   const ready = !config.loading;
 
@@ -248,6 +252,8 @@ export default function HomePage() {
       )}
 
       <div className={`hm-map${hasLocation || locationPending ? ' hm-map-personal' : ''}`}>
+        {/* A fixed-size box, so the map arriving late can't move what's around it. */}
+        <div className="hm-map-area">
         {ready && (
           <Suspense fallback={<div className="map-loading">Loading map&hellip;</div>}>
             <AfiMap
@@ -264,6 +270,8 @@ export default function HomePage() {
             />
           </Suspense>
         )}
+        </div>
+        {promptUndecided && <div className="hm-prompt hm-prompt-pending" aria-hidden="true" />}
         {showPrompt && (
           <div className="hm-prompt">
             <button type="button" className="hm-prompt-close" aria-label="Dismiss" onClick={() => setPromptDismissed(true)}>&times;</button>

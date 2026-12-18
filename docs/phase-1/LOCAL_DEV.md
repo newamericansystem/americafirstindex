@@ -71,6 +71,10 @@ npm run build -w @afi/jobs && STATES=TX,WY npm run job -w @afi/jobs -- syncState
 npm run boundaries -- sld-name-map --states TX,WY   # writes data/raw/sld-name-map-report.json
 ```
 
+State legislators' photos are served only from our own thumbnails. Copy them into Azurite's `media` container with
+`npm run job -w @afi/jobs -- syncLegislatorPhotos` (needs `AZURE_STORAGE_CONNECTION_STRING`, as in
+`local.settings.json.example`); until then the cards show an empty photo frame.
+
 Districts that match neither by name nor by number go in `data/boundaries/sld-overrides.json`
 (`{ "NH-L-Rockingham 33": "NH-L-409" }`: the report's `overrideKey` → a boundary key from its `unclaimed` list). Senate ratings import
 from the admin's **Ratings → Chamber: U.S. Senate**; local officials are curated under **Local officials** (or CSV

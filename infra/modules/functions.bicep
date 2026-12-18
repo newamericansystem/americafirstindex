@@ -43,6 +43,7 @@ resource app 'Microsoft.Web/sites@2024-11-01' = {
       minTlsVersion: '1.2'
       appSettings: [
         { name: 'AzureWebJobsStorage__accountName', value: storageAccountName }
+        { name: 'STORAGE_ACCOUNT_NAME', value: storageAccountName } // media container: legislator photo thumbnails
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
         { name: 'APP_ENV', value: env }
         { name: 'DATABASE_URL', value: kvRef(keyVaultUri, 'database-url') }

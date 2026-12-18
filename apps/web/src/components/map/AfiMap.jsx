@@ -82,6 +82,7 @@ export default function AfiMap({
   const [error, setError] = useState(null);
   const fitZoomRef = useRef(null);
   const programmaticRef = useRef(false);
+  const fitIdRef = useRef(0);
   const modeRef = useRef(mode);
   const layerRef = useRef(layer);
   const levelRef = useRef(level);
@@ -100,8 +101,13 @@ export default function AfiMap({
   function fit(bounds, { record = false, maxZoom = 15 } = {}) {
     const map = mapRef.current;
     if (!map) return;
+    const fitId = ++fitIdRef.current;
     programmaticRef.current = true;
+    // End a fit still animating first: its `moveend` (fired by stopping it) must not mark this one finished, or this
+    // fit's zoom-out (e.g. from a State Senate district to a larger congressional one) would count as the visitor's.
+    map.stop();
     map.once('moveend', () => {
+      if (fitId !== fitIdRef.current) return;
       programmaticRef.current = false;
       if (record) fitZoomRef.current = map.getZoom();
     });

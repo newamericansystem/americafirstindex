@@ -2,7 +2,8 @@ import { syncMemberBills, syncMembers, type Logger } from '@afi/congress';
 import { getCongressClient, intSetting } from './lib/congress.ts';
 import { cleanupAuth, reresolveUsers } from '@afi/db/accounts-maintenance';
 import { getDb } from './lib/db.ts';
-import { syncStateLegislators } from '@afi/openstates';
+import { syncLegislatorPhotos, syncStateLegislators } from '@afi/openstates';
+import { mediaStore } from './lib/media.ts';
 
 /** Handlers shared by the timer functions and the local CLI. */
 export const tasks = {
@@ -35,6 +36,18 @@ export const tasks = {
     });
     log.info('syncStateLegislators finished', { ...result, unmatched: unmatched.length });
     return { ...result, unmatched };
+  },
+
+  /** Copies state legislators' photos into the media container as thumbnails (see `syncLegislatorPhotos`). */
+  async syncLegislatorPhotos(log: Logger) {
+    const store = mediaStore();
+    if (!store) {
+      log.warn('syncLegislatorPhotos skipped: no STORAGE_ACCOUNT_NAME or AZURE_STORAGE_CONNECTION_STRING');
+      return { copied: 0, failed: 0, remaining: 0 };
+    }
+    const result = await syncLegislatorPhotos(getDb(), { log, store });
+    log.info('syncLegislatorPhotos finished', result);
+    return result;
   },
 
   async cleanupAuth(log: Logger) {

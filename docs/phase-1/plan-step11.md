@@ -203,7 +203,9 @@ Show a confirmation dialog with the recipient count before final submit.
 - `packages/shared/src/settings.js`: a registry `{ key, label, description, schema (zod), isPublic, role }` for every setting:
   `feature_flags`, `home.hero` (`{ eyebrow, titleBefore, titleHighlight, intro }`), `page.terms`, `page.privacy`, `policies.versions`,
   `email.footer`, `email.requireApproval` (default `true` in prod), `email.testRecipients`, `reminders.schedule`,
-  `reminders.sendHourLocal`, `states.voterInfoUrls`, `site.contactEmail`, `site.socialLinks`.
+  `reminders.sendHourLocal`, `states.voterInfoUrls`, `site.contactEmail`, `site.socialLinks`, `contact.localOfficialsEmail`
+  (step 9 reads it for the "Know your local officials? Tell us" link and hides the link until it is set; deferred from
+  step 9 to be set here).
   Register `boundaries.version`, `map.tiles`, and `map.basemap` (step 7) as read-only, `role: 'system'`: the Settings page
   shows their version, layer counts, and `publishedAt`, but only the boundaries tool writes them (step 0, "Where data lives").
 - Routes (Admin): `GET /v1/admin/settings`, `PUT /v1/admin/settings/:key` (validated against the registry schema; audited with full before/after).

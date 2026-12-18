@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import './styles/fonts.css';
 import './styles/global.css';
 import HomePage from './pages/Home/HomePage';
 import NotFound from './pages/NotFound/NotFound';

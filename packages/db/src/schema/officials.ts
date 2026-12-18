@@ -15,7 +15,10 @@ export const stateLegislators = pgTable(
     email: text('email'),
     phone: text('phone'), // capitol voice
     districtPhone: text('district_phone'),
-    imageUrl: text('image_url'),
+    imageUrl: text('image_url'), // Open States' photo URL (the state's site); never served to browsers
+    photoPath: text('photo_path'), // thumbnail copied into the media container by syncLegislatorPhotos
+    photoSource: text('photo_source'), // the image_url that photo_path was made from
+    photoCheckedAt: timestamp('photo_checked_at', { withTimezone: true }),
     websiteUrl: text('website_url'),
     isCurrent: boolean('is_current').notNull().default(true),
     syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),

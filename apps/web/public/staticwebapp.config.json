@@ -15,7 +15,7 @@
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-frame-options": "DENY",
     "permissions-policy": "geolocation=(self), camera=(), microphone=()",
-    "content-security-policy-report-only": "default-src 'self'; img-src 'self' data: https://*.blob.core.windows.net https://www.congress.gov; connect-src 'self' https://api.americafirstindex.us https://*.azurewebsites.net https://*.blob.core.windows.net https://login.microsoftonline.com; worker-src 'self' blob:; child-src blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'"
+    "content-security-policy-report-only": "default-src 'self'; img-src 'self' data: https://*.blob.core.windows.net https://www.congress.gov; connect-src 'self' https://api.americafirstindex.us https://*.azurewebsites.net https://*.blob.core.windows.net https://login.microsoftonline.com; worker-src 'self' blob:; child-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'"
   },
   "mimeTypes": { ".json": "application/json", ".geojson": "application/json" }
 }

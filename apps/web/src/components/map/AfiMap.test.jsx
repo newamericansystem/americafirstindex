@@ -109,6 +109,33 @@ describe('AfiMap', () => {
     expect(onModeChange).toHaveBeenCalledWith('explore');
   });
 
+  it('stays in My Area when switching to a larger district zooms the map out', async () => {
+    const onModeChange = vi.fn();
+    render(<AfiMap mode="personal" personal={PERSONAL} tiles={TILES} onModeChange={onModeChange} />);
+    await waitFor(() => expect(maps[0].sources['mine-sldu']).toBeTruthy());
+    const map = maps[0];
+    const settled = () => waitFor(() => expect(map.animation).toBeNull());
+    await settled();
+
+    map.fitZooms = [11, 11];
+    await userEvent.click(screen.getByRole('button', { name: /State senate district/ }));
+    await settled();
+    // Back to the congressional district: two fits (the button's and the level's), the second interrupting the first.
+    map.fitZooms = [7, 7];
+    await userEvent.click(screen.getByRole('button', { name: /Congressional district/ }));
+    await settled();
+    expect(map.zoom).toBe(7);
+    expect(onModeChange).not.toHaveBeenCalled();
+
+    // The new view is the one zooming out is measured from.
+    map.zoom = 6;
+    map.fire('zoomend');
+    expect(onModeChange).not.toHaveBeenCalled();
+    map.zoom = 5;
+    map.fire('zoomend');
+    expect(onModeChange).toHaveBeenCalledWith('explore');
+  });
+
   it('shows the plain background and no tiles when nothing is published', async () => {
     render(<AfiMap mode="explore" tiles={null} basemap={null} />);
     await waitFor(() => expect(maps[0]).toBeTruthy());

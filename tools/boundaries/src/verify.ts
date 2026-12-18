@@ -53,6 +53,8 @@ type OpenStatesPerson = {
 
 /** Open States kept answering 429 (usually the key's daily quota): not a problem with the boundaries. */
 class OpenStatesRateLimited extends Error {}
+/** Open States timed out or kept failing on the server side: its outage, not a problem with the boundaries. */
+class OpenStatesUnavailable extends Error {}
 
 async function openStatesGeo(key: string, p: CheckPoint, fetchImpl: typeof fetch, retryMs: number): Promise<OpenStatesPerson[]> {
   const url = `https://v3.openstates.org/people.geo?lat=${p.lat}&lng=${p.lon}&per_page=50`;
@@ -62,13 +64,14 @@ async function openStatesGeo(key: string, p: CheckPoint, fetchImpl: typeof fetch
       res = await fetchImpl(url, { headers: { 'X-API-KEY': key }, signal: AbortSignal.timeout(20_000) });
     } catch (err) {
       // Timeouts and dropped connections are transient; retry them like a 5xx.
-      if (attempt >= 4) throw new Error(`Open States people.geo (${p.state} ${p.name}): ${(err as Error).message}`);
+      if (attempt >= 4) throw new OpenStatesUnavailable(`${(err as Error).message} after ${attempt} attempts`);
       await new Promise((r) => setTimeout(r, retryMs * attempt));
       continue;
     }
     if (res.ok) return ((await res.json()) as { results: OpenStatesPerson[] }).results;
     if (res.status === 429 && attempt >= 4) throw new OpenStatesRateLimited(`Open States people.geo: HTTP 429 after ${attempt} attempts`);
-    if (attempt >= 4 || (res.status < 500 && res.status !== 429)) throw new Error(`Open States people.geo: HTTP ${res.status}`);
+    if (res.status >= 500 && attempt >= 4) throw new OpenStatesUnavailable(`HTTP ${res.status} after ${attempt} attempts`);
+    if (res.status < 500 && res.status !== 429) throw new Error(`Open States people.geo: HTTP ${res.status}`);
     await new Promise((r) => setTimeout(r, retryMs * attempt));
   }
 }
@@ -158,6 +161,7 @@ export async function verify(ctx: Context, opts: VerifyOptions = {}) {
   const now = opts.now ?? Date.now();
   let federalSeen = false;
   let rateLimited = false;
+  let unavailableInARow = 0;
   for (const [i, p] of points.entries()) {
     const { rows } = await db.query<{ type: BoundaryType; key: string; code: string; name: string }>(
       'SELECT type, key, code, name FROM boundaries WHERE ST_Intersects(geom, ST_SetSRID(ST_MakePoint($1, $2), 4326)) ORDER BY type, key',
@@ -179,6 +183,16 @@ export async function verify(ctx: Context, opts: VerifyOptions = {}) {
     try {
       people = await openStatesGeo(key, p, fetchImpl, opts.openStatesRetryMs ?? 15_000);
     } catch (err) {
+      if (err instanceof OpenStatesUnavailable) {
+        // One slow answer says nothing about the boundaries: skip this comparison, keep going.
+        unavailableInARow++;
+        warnings.push(`Open States unavailable at point ${label} (${err.message}): comparison skipped for this point`);
+        if (unavailableInARow >= 3) {
+          rateLimited = true;
+          warnings.push(`Open States failed ${unavailableInARow} points in a row: comparison skipped for the remaining ${points.length - i - 1} points; rerun verify later`);
+        }
+        continue;
+      }
       if (!(err instanceof OpenStatesRateLimited)) throw err;
       // A used-up quota says nothing about the boundaries: keep checking geometry, skip the remaining comparisons.
       rateLimited = true;
@@ -187,6 +201,7 @@ export async function verify(ctx: Context, opts: VerifyOptions = {}) {
       );
       continue;
     }
+    unavailableInARow = 0;
     for (const person of people) {
       const role = person.current_role;
       if (!role?.district) continue;

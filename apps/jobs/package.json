@@ -20,6 +20,8 @@
     "@afi/openstates": "^0.0.0",
     "@afi/shared": "^0.0.0",
     "@azure/functions": "^4.17.1",
+    "@azure/identity": "^4.14.1",
+    "@azure/storage-blob": "^12.34.0",
     "drizzle-orm": "^0.45.4"
   }
 }
