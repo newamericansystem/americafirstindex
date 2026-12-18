@@ -6,6 +6,7 @@
     "APP_ENV": "local",
     "DATABASE_URL": "postgresql://afi:afi@localhost:5432/afi",
     "CONGRESS_API_KEY": "",
-    "OPENSTATES_API_KEY": ""
+    "OPENSTATES_API_KEY": "",
+    "AZURE_STORAGE_CONNECTION_STRING": "UseDevelopmentStorage=true"
   }
 }

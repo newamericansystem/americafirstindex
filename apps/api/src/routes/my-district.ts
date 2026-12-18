@@ -43,7 +43,8 @@ const STATE_OFFICES = ['state_senate', 'state_house', 'governor', 'statewide'] a
 type BoundaryRow = { type: BoundaryType; key: string; code: string; name: string; state: string; vintage: string; county: string | null };
 type LegislatorRow = typeof stateLegislators.$inferSelect;
 
-function legislatorSummary(l: LegislatorRow) {
+/** Photos are served only from our thumbnails (copied daily by the jobs app), never from the legislature's site. */
+function legislatorSummary(l: LegislatorRow, media: FastifyInstance['media']) {
   return {
     id: l.id,
     name: l.name,
@@ -54,7 +55,7 @@ function legislatorSummary(l: LegislatorRow) {
     email: l.email,
     phone: l.phone,
     districtPhone: l.districtPhone,
-    imageUrl: l.imageUrl,
+    imageUrl: l.photoPath && media ? media.urlFor(l.photoPath) : null,
     websiteUrl: l.websiteUrl,
   };
 }
@@ -172,7 +173,7 @@ export async function buildMyDistrict(
         .orderBy(asc(stateLegislators.name))
     : [];
   const chamberOf = (k: string | null | undefined) => {
-    const list = k ? legislators.filter((l) => l.boundaryKey === k).map(legislatorSummary) : [];
+    const list = k ? legislators.filter((l) => l.boundaryKey === k).map((l) => legislatorSummary(l, app.media)) : [];
     return { legislator: list[0] ?? null, legislators: list };
   };
 
@@ -194,7 +195,7 @@ export async function buildMyDistrict(
       // The incumbent is derived at read time, never stored on the endorsement.
       const level = e.officeLevel === 'state_senate' ? 'sldu' : e.officeLevel === 'state_house' ? 'sldl' : null;
       const incumbents = level ? legislators.filter((l) => l.boundaryKey === byType.get(level)?.key) : [];
-      return { ...toPublicEndorsement(app, e, null), incumbents: incumbents.map(legislatorSummary) };
+      return { ...toPublicEndorsement(app, e, null), incumbents: incumbents.map((l) => legislatorSummary(l, app.media)) };
     });
   const houseEndorsement = endorsementRows.find((e) => e.officeLevel === 'us_house') ?? null;
 
@@ -272,7 +273,7 @@ const myDistrict: FastifyPluginAsync = async (app) => {
       .where(and(eq(stateLegislators.isCurrent, true), eq(stateLegislators.boundaryKey, district)))
       .orderBy(asc(stateLegislators.name));
     reply.header('cache-control', 'public, max-age=3600');
-    return { district, legislators: rows.map(legislatorSummary) };
+    return { district, legislators: rows.map((l) => legislatorSummary(l, app.media)) };
   });
 
   app.get('/v1/my-district', async (req, reply) => {

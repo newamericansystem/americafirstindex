@@ -208,6 +208,31 @@ describe('verify', () => {
     expect(result.failures).toContain('point TX Outside: inside no state');
   });
 
+  it('warns and moves on when Open States times out', async () => {
+    const pointsPath = join(dir, 'check-points.json');
+    await writeFile(
+      pointsPath,
+      JSON.stringify([
+        { state: 'TX', name: 'West', lon: -99.5, lat: 31 },
+        { state: 'TX', name: 'East', lon: -98.5, lat: 31 },
+      ]),
+    );
+    let calls = 0;
+    const flaky = (async (url: string) => {
+      calls++;
+      if (url.includes('-99.5')) throw new Error('The operation was aborted due to timeout');
+      return new Response(JSON.stringify({ results: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await verify(ctx, { states: ['TX'], openStatesKey: 'k', checkPointsPath: pointsPath, fetch: flaky, openStatesDelayMs: 0, openStatesRetryMs: 0 });
+
+    expect(calls).toBe(5); // four tries at West, then East still checked
+    expect(result.warnings).toContain(
+      'Open States unavailable at point TX West (The operation was aborted due to timeout after 4 attempts): comparison skipped for this point',
+    );
+    expect(result.failures.some((f) => f.includes('Open States') || f.includes('timeout'))).toBe(false);
+  });
+
   it('still fails on other Open States errors', async () => {
     const pointsPath = join(dir, 'check-points.json');
     await writeFile(pointsPath, JSON.stringify([{ state: 'TX', name: 'West', lon: -99.5, lat: 31 }]));

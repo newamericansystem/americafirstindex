@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { endorsements, localOfficials, members, ratingPeriods, ratings, stateLegislators, users } from '@afi/db';
 import { buildApp } from '../src/app.ts';
 import { createSession } from '../src/services/accounts.ts';
-import { testConfig } from './helpers.ts';
+import { storageTestConfig } from './helpers.ts';
 import { seed } from './fixtures/boundaries.ts';
 
 let app: FastifyInstance;
@@ -20,7 +20,7 @@ async function publishPeriod(chamber: 'house' | 'senate', label: string, publish
 }
 
 beforeAll(async () => {
-  app = await buildApp({ config: testConfig(), logger: false, congressClient: null });
+  app = await buildApp({ config: storageTestConfig(), logger: false, congressClient: null });
 });
 afterAll(async () => {
   // Other files assert the exact public settings.
@@ -37,8 +37,11 @@ beforeEach(async () => {
     { bioguideId: 'S000003', fullName: 'Sen Wyo', lastName: 'Wyo', state: 'WY', chamber: 'senate', party: 'Republican' },
   ]);
   await app.db.insert(stateLegislators).values([
-    { id: 'ocd-person/u1', state: 'TX', chamber: 'upper', district: '1', boundaryKey: 'TX-U-1', name: 'Upper One', party: 'Republican' },
-    { id: 'ocd-person/l1', state: 'TX', chamber: 'lower', district: '1', boundaryKey: 'TX-L-1', name: 'Lower One', party: 'Democratic' },
+    { id: 'ocd-person/u1', state: 'TX', chamber: 'upper', district: '1', boundaryKey: 'TX-U-1', name: 'Upper One', party: 'Republican', imageUrl: 'https://legis.example/u1.jpg' },
+    {
+      id: 'ocd-person/l1', state: 'TX', chamber: 'lower', district: '1', boundaryKey: 'TX-L-1', name: 'Lower One', party: 'Democratic',
+      imageUrl: 'https://legis.example/l1.jpg', photoPath: 'legislators/abc.jpg', photoSource: 'https://legis.example/l1.jpg',
+    },
     { id: 'ocd-person/old', state: 'TX', chamber: 'lower', district: '1', boundaryKey: 'TX-L-1', name: 'Gone Member', isCurrent: false },
   ]);
 });
@@ -148,6 +151,10 @@ describe('GET /v1/state-legislators', () => {
     const res = await get('/v1/state-legislators?district=TX-L-1');
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ district: 'TX-L-1', legislators: [{ name: 'Lower One', party: 'Democratic' }] });
+    // Photos come from our thumbnail copy; the legislature's own URL is never sent to browsers.
+    expect(res.json().legislators[0].imageUrl).toMatch(/\/media\/legislators\/abc\.jpg$/);
+    const upper = (await get('/v1/state-legislators?district=TX-U-1')).json().legislators[0];
+    expect(upper.imageUrl).toBeNull();
     expect((await get('/v1/state-legislators?district=TX-1')).statusCode).toBe(400);
   });
 });

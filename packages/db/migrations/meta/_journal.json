@@ -71,6 +71,13 @@
       "when": 1797513065874,
       "tag": "0009_senate_rating_member",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797575203069,
+      "tag": "0010_legislator_photos",
+      "breakpoints": true
     }
   ]
 }

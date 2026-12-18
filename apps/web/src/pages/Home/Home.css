@@ -63,7 +63,9 @@
 .hm-join:hover{background:var(--gold-hot)}
 
 .hm-map{position:relative;height:min(72vh,660px);min-height:420px;max-width:1100px;margin:0 auto;border:1px solid var(--gold-rule);border-radius:8px;overflow:hidden}
+.hm-map-area{height:100%}
 .hm-map .map-loading{min-height:100%;height:100%}
+.hm-prompt-pending{visibility:hidden}
 .hm-prompt{
   position:absolute;z-index:3;top:50%;left:50%;transform:translate(-50%,-50%);
   width:min(560px,calc(100% - 2rem));padding:1.25rem 1.25rem .5rem;
@@ -125,8 +127,18 @@
   .hm-map{height:55vh;min-height:320px;border-radius:0;border-left:0;border-right:0}
   .hm-prompt{position:static;transform:none;width:auto;margin:0;border-radius:0;border-left:0;border-right:0}
   .hm-map:has(.hm-prompt){height:auto;min-height:0}
-  .hm-map:has(.hm-prompt) .afi-map{height:55vh}
+  .hm-map:has(.hm-prompt) .hm-map-area{height:55vh;min-height:320px}
+  .hm-map .afi-map{min-height:0}
+  .hm-prompt-pending{min-height:238px}
   .hm-pair{grid-template-columns:1fr}
   .hm-grid{grid-template-columns:1fr}
   .hm-place-name{display:block;margin-bottom:.25rem}
+}
+
+/* Phones: the grade (ring, history line, period) gets its own row under the photo and name instead of squeezing them. */
+@media (max-width:520px){
+  .hm-card-head{flex-wrap:wrap}
+  .hm-grade{flex-direction:row;flex-basis:100%;align-items:center;gap:.75rem}
+  .hm-grade .hm-muted{text-align:left}
+  .hm-grade-none{flex-basis:100%;text-align:left;max-width:none}
 }

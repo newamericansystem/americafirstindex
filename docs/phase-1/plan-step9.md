@@ -186,6 +186,9 @@ Lazy-load the map chunk so the rest of the page renders first.
 
 CSP (`staticwebapp.config.json`, still report-only): add `worker-src blob:` and `child-src blob:` (MapLibre workers),
 add `https://*.blob.core.windows.net` to `connect-src`, keep `img-src` as is.
+State legislators' photos (Open States links to each legislature's site, some 1920 px wide) are copied daily into the
+`media` container as 240×300 JPEG thumbnails by the jobs app's `syncLegislatorPhotos`, and the API serves only those,
+so `img-src` needs no state sites and pages load ~15 KB photos.
 
 ## Part E — Landing page and routes
 
@@ -225,13 +228,14 @@ add `https://*.blob.core.windows.net` to `connect-src`, keep `img-src` as is.
 - [x] Tests: `/v1/my-district` for signed-in user, anonymous keys (valid, unknown key 400), user with no state legislator
       match, endorsement present/absent, senators always two (or one plus vacancy).
 - [x] Component tests: personal mode adds no tiles source until Explore; Explore adds it; `/district/:key` opens the panel.
-- [ ] Data checks in dev after the sync: ≥ 95% of `state_legislators` rows have a `boundaryKey` that exists in `boundaries`;
-      the unmatched report is reviewed with the human and overrides committed.
-- [ ] Manual: five locations in different states (including an at-large state, Nebraska, New Hampshire, and two Texas
+- [x] Data checks in dev after the sync: ≥ 95% of `state_legislators` rows have a `boundaryKey` that exists in `boundaries`;
+      the unmatched report is reviewed with the human and overrides committed. (99.1% matched. Massachusetts overrides
+      committed; New Hampshire floterial and Maine tribal seats stay unmatched, recorded in `docs/parking-lot.md`.)
+- [x] Manual: five locations in different states (including an at-large state, Nebraska, New Hampshire, and two Texas
       addresses) show correct officials and correct outlines at every level.
-- [ ] Manual: the browser Network tab in personal mode shows only basemap tiles and the visitor's boundary GeoJSON;
+- [x] Manual: the browser Network tab in personal mode shows only basemap tiles and the visitor's boundary GeoJSON;
       boundary tiles load only after Explore or zooming out.
-- [ ] Manual: Explore mode reproduces the legacy map (without its rating colors): district click panels, carousel fly-to (screenshots
+- [x] Manual: Explore mode reproduces the legacy map (without its rating colors): district click panels, carousel fly-to (screenshots
       of the full map, LA-6, TX-23 compared with the legacy map before deletion).
 - [ ] Lighthouse mobile score ≥ 85 for performance and accessibility on `/` with and without a saved location in dev.
 
