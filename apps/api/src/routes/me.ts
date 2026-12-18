@@ -76,8 +76,8 @@ const me: FastifyPluginAsync = async (app) => {
     if (newEmail === user.email.toLowerCase()) throw badRequest('That is already your email address.');
     await revokeUnusedTokens(app.db, user.id, 'change_email');
     const token = await issueToken(app.db, user.id, 'change_email', newEmail);
-    await app.mailer.sendEmailChangeConfirm(newEmail, token);
-    await app.mailer.sendEmailChangeNotice(user.email, maskEmail(newEmail));
+    await app.mailer.sendEmailChangeConfirm(newEmail, token, user.id);
+    await app.mailer.sendEmailChangeNotice(user.email, maskEmail(newEmail), user.id);
     return reply.code(202).send({ status: 'check_email' });
   });
 

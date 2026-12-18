@@ -47,9 +47,26 @@ export async function enqueueEmails(db: Db, queue: EmailQueue, messages: NewEmai
 
 /**
  * Re-enqueues messages left `queued` for over `olderThanMinutes` (an enqueue that failed after the insert, or a
- * retry that gave back its claim). Sending is idempotent, so a duplicate queue message is harmless.
+ * retry that gave back its claim), and messages stuck in `sending` for over `stuckSendingMinutes`. Sending is idempotent, so a duplicate queue message is harmless.
  */
-export async function requeueStale(db: Db, queue: EmailQueue, { olderThanMinutes = 30, limit = 5000 } = {}) {
+/** Same as the queue's `maxDequeueCount` (host.json): a message stuck this often is given up on. */
+const MAX_ATTEMPTS = 5;
+
+export async function requeueStale(db: Db, queue: EmailQueue, { olderThanMinutes = 30, stuckSendingMinutes = 15, limit = 5000 } = {}) {
+  // A worker that died between its claim and its result leaves the row in `sending`. Give it back: if ACS had
+  // accepted the send, the retry reuses the same operation id (the row id), so it is not sent twice.
+  await db
+    .update(emailMessages)
+    .set({ status: 'queued', error: 'stuck_sending', updatedAt: sql`now() - make_interval(mins => ${olderThanMinutes})` })
+    .where(
+      sql`${emailMessages.status} = 'sending' AND ${emailMessages.attempts} < ${MAX_ATTEMPTS} AND ${emailMessages.updatedAt} < now() - make_interval(mins => ${stuckSendingMinutes})`,
+    );
+  await db
+    .update(emailMessages)
+    .set({ status: 'failed', error: 'stuck_sending', updatedAt: sql`now()` })
+    .where(
+      sql`${emailMessages.status} = 'sending' AND ${emailMessages.attempts} >= ${MAX_ATTEMPTS} AND ${emailMessages.updatedAt} < now() - make_interval(mins => ${stuckSendingMinutes})`,
+    );
   const rows = await db
     .select({ id: emailMessages.id })
     .from(emailMessages)

@@ -47,10 +47,16 @@ const emailRoutes: FastifyPluginAsync = async (app) => {
 
   const rate = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
 
-  /** One-click unsubscribe. Always 200, even for an unknown user or a bad token, as RFC 8058 senders expect. */
+  /**
+   * One-click unsubscribe. Always 200, even for an unknown user or a missing, malformed or forged token, as RFC 8058
+   * senders expect. The one exception is a missing secret (503): that is our misconfiguration, and a mail client's
+   * retry can still succeed once it is fixed, whereas a 200 would tell the reader they were unsubscribed.
+   */
   app.post('/v1/email/unsubscribe', rate, async (req, reply) => {
     reply.header('cache-control', 'no-store');
-    const c = claims(req);
+    if (!secret) throw new HttpError(503, 'email_disabled', 'Email preferences are not available right now');
+    const q = TokenQuery.safeParse(req.query);
+    const c = q.success ? verifyUnsubscribeToken(secret, q.data.t) : null;
     if (!c) return { ok: true };
     await app.db.transaction(async (tx) => {
       const [user] = await tx.select({ email: users.email }).from(users).where(eq(users.id, c.userId)).limit(1);

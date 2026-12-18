@@ -57,6 +57,9 @@ describe('one-click unsubscribe', () => {
     for (const t of ['garbage', token('all', '00000000-0000-0000-0000-000000000000')]) {
       expect((await app.inject({ method: 'POST', url: `/v1/email/unsubscribe?t=${t}` })).statusCode).toBe(200);
     }
+    // A missing or over-long token is just another bad token.
+    expect((await app.inject({ method: 'POST', url: '/v1/email/unsubscribe' })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: `/v1/email/unsubscribe?t=${'x'.repeat(600)}` })).statusCode).toBe(200);
     expect(await app.db.select().from(emailSuppressions)).toHaveLength(0);
   });
 });

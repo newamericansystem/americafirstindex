@@ -1,7 +1,7 @@
 /**
  * Seeds clearly fake "TEST" elections with dates relative to today, for local and dev only, so the Upcoming
  * Elections section, .ics files and reminder emails can be exercised. Never real dates: the agent rule is that
- * election dates come only from staff. Refuses to run when APP_ENV=prod. Re-running replaces earlier TEST rows.
+ * election dates come only from staff. Runs only when APP_ENV is local or dev. Re-running replaces earlier TEST rows.
  *
  *   npm run seed:test-elections -w @afi/api -- TX        (default TX; "all" for every state)
  */
@@ -9,8 +9,10 @@ import { sql } from 'drizzle-orm';
 import { createDb, electionDeadlines, elections } from '@afi/db';
 import { addDays, STATE_NAMES } from '@afi/shared';
 
-if (process.env.APP_ENV === 'prod') {
-  console.error('Refusing to seed TEST elections in prod.');
+// Fake published elections send real reminder emails, so run only where APP_ENV says local or dev; an unset
+// APP_ENV with a prod DATABASE_URL must not get through.
+if (process.env.APP_ENV !== 'local' && process.env.APP_ENV !== 'dev') {
+  console.error(`Refusing to seed TEST elections: APP_ENV must be "local" or "dev" (got ${process.env.APP_ENV ?? 'unset'}).`);
   process.exit(1);
 }
 const url = process.env.DATABASE_URL;

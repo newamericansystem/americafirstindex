@@ -60,8 +60,9 @@ const auth: FastifyPluginAsync = async (app) => {
     const consentMeta = { ip: req.ip, userAgent: req.headers['user-agent']?.slice(0, 500) ?? null };
     const source = body.source && Object.keys(body.source).length ? body.source : null;
     let token: string;
+    let userId: string;
     try {
-      token = await app.db.transaction(async (tx) => {
+      ({ token, userId } = await app.db.transaction(async (tx) => {
         const [user] = await tx
           .insert(users)
           .values({ email: body.email, firstName: body.firstName ?? null, signupSource: source, ...locationColumns(loc) })
@@ -73,14 +74,14 @@ const auth: FastifyPluginAsync = async (app) => {
           { userId: user!.id, kind: 'privacy', version: versions.privacy, granted: true, ...consentMeta },
           { userId: user!.id, kind: 'email_updates', version: null, granted: emailUpdates, ...consentMeta },
         ]);
-        return issueToken(tx, user!.id, 'verify_signup');
-      });
+        return { token: await issueToken(tx, user!.id, 'verify_signup'), userId: user!.id };
+      }));
     } catch (err) {
       // Two sign-ups for one address at once: the other request created it and sent the email.
       if (isUniqueViolation(err)) return;
       throw err;
     }
-    await app.mailer.sendVerifySignup(body.email, token, body.firstName);
+    await app.mailer.sendVerifySignup(body.email, token, body.firstName, userId);
   }
 
   app.post('/v1/auth/signup', { preHandler: [noStore, limitAuth] }, async (req, reply) => {
@@ -96,7 +97,7 @@ const auth: FastifyPluginAsync = async (app) => {
       await signupNew(body, loc, req);
     } else if (existing.status === 'active') {
       // Never change an active account from an unauthenticated form; just help them sign in.
-      await app.mailer.sendSignInLink(existing.email, await issueToken(app.db, existing.id, 'sign_in'), existing.firstName);
+      await app.mailer.sendSignInLink(existing.email, await issueToken(app.db, existing.id, 'sign_in'), existing.firstName, existing.id);
     } else {
       const token = await app.db.transaction(async (tx) => {
         await tx
@@ -110,7 +111,7 @@ const auth: FastifyPluginAsync = async (app) => {
         await revokeUnusedTokens(tx, existing.id, 'verify_signup');
         return issueToken(tx, existing.id, 'verify_signup');
       });
-      await app.mailer.sendVerifySignup(existing.email, token, body.firstName ?? existing.firstName);
+      await app.mailer.sendVerifySignup(existing.email, token, body.firstName ?? existing.firstName, existing.id);
     }
     return reply.code(202).send(CHECK_EMAIL);
   });
@@ -119,10 +120,10 @@ const auth: FastifyPluginAsync = async (app) => {
     const { email } = SignInBody.parse(req.body);
     const [user] = await app.db.select().from(users).where(eq(users.email, email)).limit(1);
     if (user?.status === 'active') {
-      await app.mailer.sendSignInLink(user.email, await issueToken(app.db, user.id, 'sign_in'), user.firstName);
+      await app.mailer.sendSignInLink(user.email, await issueToken(app.db, user.id, 'sign_in'), user.firstName, user.id);
     } else if (user) {
       await revokeUnusedTokens(app.db, user.id, 'verify_signup');
-      await app.mailer.sendVerifySignup(user.email, await issueToken(app.db, user.id, 'verify_signup'), user.firstName);
+      await app.mailer.sendVerifySignup(user.email, await issueToken(app.db, user.id, 'verify_signup'), user.firstName, user.id);
     }
     return reply.code(202).send(CHECK_EMAIL);
   });

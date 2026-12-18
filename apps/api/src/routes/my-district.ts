@@ -70,6 +70,7 @@ export async function buildMyDistrict(
   app: FastifyInstance,
   keys: Keys,
   location: { zip: string | null; precision: string | null },
+  { lenient = false }: { lenient?: boolean } = {},
 ) {
   const db = app.db;
   const wanted: [BoundaryType, string][] = [['state', keys.state]];
@@ -83,13 +84,22 @@ export async function buildMyDistrict(
       sql`, `,
     )})`);
   const byType = new Map(found.map((b) => [b.type, b]));
+  // Lenient (a signed-in user's stored keys, which a boundary reload can leave behind): drop the keys that no longer
+  // match and say the location needs confirming, rather than answering 400 and showing them nothing.
+  let stale = false;
+  const reject = (t: BoundaryType, detail: string) => {
+    if (!lenient || t === 'state') throw unknownBoundary(detail);
+    stale = true;
+    byType.delete(t);
+    keys = { ...keys, [t]: null };
+  };
   for (const [t, k] of wanted) {
     const b = byType.get(t);
-    if (!b || b.key !== k) throw unknownBoundary(`Unknown ${t} boundary ${k}`);
-    if (b.state !== keys.state) throw unknownBoundary(`${k} is not in ${keys.state}`);
+    if (!b || b.key !== k) reject(t, `Unknown ${t} boundary ${k}`);
+    else if (b.state !== keys.state) reject(t, `${k} is not in ${keys.state}`);
   }
   if (keys.vtd && keys.county && byType.get('vtd')!.county !== keys.county) {
-    throw unknownBoundary(`${keys.vtd} is not in county ${keys.county}`);
+    reject('vtd', `${keys.vtd} is not in county ${keys.county}`);
   }
   const district = (t: Level) => {
     const b = byType.get(t);
@@ -223,6 +233,8 @@ export async function buildMyDistrict(
       stateName: STATE_NAMES[keys.state] ?? keys.state,
       precision: location.precision,
       districts: Object.fromEntries(LEVELS.map((l) => [l, district(l)])),
+      /** Some stored districts no longer exist (maps changed); the visitor should confirm their location. */
+      needsReconfirm: stale,
     },
     federal: {
       house: {
@@ -284,11 +296,14 @@ const myDistrict: FastifyPluginAsync = async (app) => {
     const user = req.user;
     if (user?.state) {
       reply.header('cache-control', 'private, no-store');
-      return buildMyDistrict(
+      const body = await buildMyDistrict(
         app,
         { state: user.state, cd: user.cdKey, sldu: user.slduKey, sldl: user.sldlKey, county: user.countyKey, vtd: user.vtdKey },
         { zip: user.zip, precision: user.locationPrecision },
+        { lenient: true },
       );
+      if (user.needsReconfirm) body.location.needsReconfirm = true;
+      return body;
     }
     const q = Query.parse(req.query);
     const body = await buildMyDistrict(app, q, { zip: q.zip ?? null, precision: q.precision ?? null });

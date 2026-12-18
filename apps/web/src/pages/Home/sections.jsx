@@ -277,7 +277,9 @@ const longDate = (ymd) =>
   new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 function countdown(days) {
-  if (days <= 0) return 'Today';
+  // The API keeps an election listed until the day is over everywhere (Hawaii), so it can be yesterday here.
+  if (days < 0) return 'Ended';
+  if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
   return `In ${days} days`;
 }

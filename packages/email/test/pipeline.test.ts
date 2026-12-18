@@ -8,6 +8,7 @@ import {
   addressNudge,
   applyDeliveryReport,
   enqueueEmails,
+  requeueStale,
   scheduleReminders,
   sendQueuedEmail,
   type SendDeps,
@@ -105,6 +106,45 @@ describe('sendQueuedEmail', () => {
     expect(await sendQueuedEmail({ ...deps, transport: flaky }, id, { finalAttempt: true })).toBe('failed');
     [row] = await db.select().from(emailMessages).where(eq(emailMessages.id, id));
     expect(row).toMatchObject({ status: 'failed', attempts: 2 });
+  });
+
+  it('sends with the row id, so a retried ACS send reuses its operation id', async () => {
+    const u = await addUser('pat@example.com');
+    const id = await queueOne(u.id, u.email);
+    const spy = { send: vi.fn().mockResolvedValue({ providerMessageId: 'op' }) };
+    expect(await sendQueuedEmail({ ...deps, transport: spy }, id)).toBe('sent');
+    expect(spy.send.mock.calls[0]![0]).toMatchObject({ id });
+  });
+
+  it('gives the claim back when an unexpected error follows the claim', async () => {
+    const u = await addUser('pat@example.com');
+    const id = await queueOne(u.id, u.email);
+    const broken = { send: vi.fn().mockRejectedValue(new Error('unused')) };
+    // The footer read fails after the claim.
+    const failingDb = new Proxy(db, {
+      get(target, prop, recv) {
+        if (prop === 'select') return () => { throw new Error('connection reset'); };
+        return Reflect.get(target, prop, recv);
+      },
+    });
+    await expect(sendQueuedEmail({ ...deps, db: failingDb, transport: broken }, id)).rejects.toThrow('connection reset');
+    const [row] = await db.select().from(emailMessages).where(eq(emailMessages.id, id));
+    expect(row).toMatchObject({ status: 'queued', attempts: 1, error: 'connection reset' });
+    expect(await sendQueuedEmail(deps, id)).toBe('sent');
+  });
+
+  it('requeueStale recovers rows stuck in sending and gives up after five attempts', async () => {
+    const u = await addUser('pat@example.com');
+    const stuck = await queueOne(u.id, u.email);
+    const hopeless = await queueOne(u.id, u.email, 'electionReminder', {});
+    await db.execute(sql`UPDATE email_messages SET status = 'sending', updated_at = now() - interval '20 minutes', attempts = 1 WHERE id = ${stuck}`);
+    await db.execute(sql`UPDATE email_messages SET status = 'sending', updated_at = now() - interval '20 minutes', attempts = 5 WHERE id = ${hopeless}`);
+    const q = new MemoryEmailQueue();
+    expect(await requeueStale(db, q)).toBe(1);
+    expect(q.ids).toEqual([stuck]);
+    const rows = await db.select().from(emailMessages);
+    expect(rows.find((r) => r.id === stuck)).toMatchObject({ status: 'queued', error: 'stuck_sending' });
+    expect(rows.find((r) => r.id === hopeless)).toMatchObject({ status: 'failed', error: 'stuck_sending' });
   });
 
   it('skips a reminder whose election was unpublished after scheduling', async () => {

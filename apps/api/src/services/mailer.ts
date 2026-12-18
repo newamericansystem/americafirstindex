@@ -32,6 +32,8 @@ export type MailerOptions = {
  * Sends the account emails. Failures are logged, never thrown: sign-up and sign-in always answer 202, and a mail
  * outage must not reveal which addresses have accounts. Logs never include the address or the link.
  */
+type SendOpts = { keepAddress?: boolean; userId?: string | null };
+
 export function createMailer({ db, config, log, transport }: MailerOptions) {
   const webOrigin = config.PUBLIC_WEB_ORIGIN.replace(/\/$/, '');
   const t = transport !== undefined ? transport : createTransport(config);
@@ -47,29 +49,33 @@ export function createMailer({ db, config, log, transport }: MailerOptions) {
     return !!row;
   }
 
-  /** Records the send in `email_messages`; never throws. `keepAddress: false` logs no address (account deleted). */
-  async function record(template: string, to: string, keepAddress: boolean, status: 'sent' | 'suppressed' | 'failed', extra: { providerMessageId?: string; error?: string } = {}) {
+  /**
+   * Records the send in `email_messages`; never throws. `keepAddress: false` logs no address (account deleted). The
+   * user id lets account deletion clear rows sent to the user's earlier addresses too.
+   */
+  async function record(template: string, to: string, opts: SendOpts, status: 'sent' | 'suppressed' | 'failed', extra: { providerMessageId?: string; error?: string } = {}) {
+    const { keepAddress = true, userId = null } = opts;
     try {
-      await logTransactional(db, { userId: null, toEmail: keepAddress ? to : null, template, status, ...extra });
+      await logTransactional(db, { userId: keepAddress ? userId : null, toEmail: keepAddress ? to : null, template, status, ...extra });
     } catch (err) {
       log.error({ template, err: (err as Error).message }, 'email log insert failed');
     }
   }
 
-  async function send(template: string, to: string, msg: RenderedEmail, { keepAddress = true } = {}) {
+  async function send(template: string, to: string, msg: RenderedEmail, opts: SendOpts = {}) {
     if (!t) return;
     try {
       if (await isHardSuppressed(to)) {
         log.warn({ template }, 'email suppressed');
-        await record(template, to, keepAddress, 'suppressed');
+        await record(template, to, opts, 'suppressed');
         return;
       }
       const { providerMessageId } = await t.send({ to, ...msg, category: 'transactional' });
       log.info({ template, providerMessageId }, 'email sent');
-      await record(template, to, keepAddress, 'sent', { providerMessageId });
+      await record(template, to, opts, 'sent', { providerMessageId });
     } catch (err) {
       log.error({ template, err: (err as Error).message }, 'email send failed');
-      await record(template, to, keepAddress, 'failed', { error: String((err as Error).message).slice(0, 500) });
+      await record(template, to, opts, 'failed', { error: String((err as Error).message).slice(0, 500) });
     }
   }
 
@@ -77,14 +83,14 @@ export function createMailer({ db, config, log, transport }: MailerOptions) {
 
   return {
     verifyLink: (token: string) => link('/auth/verify', token),
-    sendVerifySignup: (to: string, token: string, firstName?: string | null) =>
-      send('verifySignup', to, verifySignup(ctx, { url: link('/auth/verify', token), firstName })),
-    sendSignInLink: (to: string, token: string, firstName?: string | null) =>
-      send('signInLink', to, signInLink(ctx, { url: link('/auth/verify', token), firstName })),
-    sendEmailChangeConfirm: (to: string, token: string) =>
-      send('emailChanged.confirm', to, emailChanged(ctx, { kind: 'confirm', url: link('/auth/verify', token) })),
-    sendEmailChangeNotice: (to: string, newEmailMasked: string) =>
-      send('emailChanged.notice', to, emailChanged(ctx, { kind: 'notice', newEmailMasked })),
+    sendVerifySignup: (to: string, token: string, firstName?: string | null, userId?: string) =>
+      send('verifySignup', to, verifySignup(ctx, { url: link('/auth/verify', token), firstName }), { userId }),
+    sendSignInLink: (to: string, token: string, firstName?: string | null, userId?: string) =>
+      send('signInLink', to, signInLink(ctx, { url: link('/auth/verify', token), firstName }), { userId }),
+    sendEmailChangeConfirm: (to: string, token: string, userId?: string) =>
+      send('emailChanged.confirm', to, emailChanged(ctx, { kind: 'confirm', url: link('/auth/verify', token) }), { userId }),
+    sendEmailChangeNotice: (to: string, newEmailMasked: string, userId?: string) =>
+      send('emailChanged.notice', to, emailChanged(ctx, { kind: 'notice', newEmailMasked }), { userId }),
     sendAccountDeleted: (to: string) => send('accountDeleted', to, accountDeleted(ctx), { keepAddress: false }),
   };
 }

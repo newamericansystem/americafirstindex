@@ -18,7 +18,7 @@ export class AcsTransport implements EmailTransport {
   }
 
   async send(msg: OutboundEmail) {
-    const operationId = randomUUID();
+    const operationId = msg.id ?? randomUUID();
     await this.client.beginSend(
       {
         senderAddress: this.from,
