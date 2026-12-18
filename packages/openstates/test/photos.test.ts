@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { Jimp } from 'jimp';
 import { createDb, stateLegislators } from '@afi/db';
-import { makeThumbnail, syncLegislatorPhotos, type Logger, type PhotoStore } from '../src/index.ts';
+import { downloadPhoto, isIncompleteChain, makeThumbnail, syncLegislatorPhotos, type Logger, type PhotoStore } from '../src/index.ts';
 
 const silent: Logger = { info() {}, warn() {}, error() {} };
 
@@ -30,6 +30,38 @@ describe('makeThumbnail', () => {
 
   it('rejects files that are not images', async () => {
     await expect(makeThumbnail(Buffer.from('<html>not found</html>'))).rejects.toThrow('not a JPEG');
+  });
+});
+
+describe('downloadPhoto', () => {
+  it('sends a user agent, since some legislatures refuse requests without one', async () => {
+    let headers: Headers | undefined;
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      headers = new Headers(init.headers);
+      return new Response(await jpeg(10, 10));
+    }) as unknown as typeof fetch;
+    await downloadPhoto('https://legis.example/a.jpg', fetchImpl);
+    expect(headers?.get('user-agent')).toMatch(/AFI-photo-sync/);
+  });
+
+  it('accepts full-resolution camera files but not huge ones', async () => {
+    const sized = (bytes: number) =>
+      (async () => new Response(new Uint8Array(1), { headers: { 'content-length': String(bytes) } })) as unknown as typeof fetch;
+    await expect(downloadPhoto('https://legis.example/a.jpg', sized(12_000_000))).resolves.toBeInstanceOf(Buffer);
+    await expect(downloadPhoto('https://legis.example/a.jpg', sized(30_000_000))).rejects.toThrow('too large');
+  });
+
+  it('passes on errors other than an incomplete certificate chain', async () => {
+    const fetchImpl = (async () => {
+      throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+    }) as unknown as typeof fetch;
+    await expect(downloadPhoto('https://legis.example/a.jpg', fetchImpl)).rejects.toThrow('fetch failed');
+  });
+
+  it('recognises an incomplete certificate chain', () => {
+    expect(isIncompleteChain(new TypeError('fetch failed', { cause: { code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' } }))).toBe(true);
+    expect(isIncompleteChain(new TypeError('fetch failed', { cause: { code: 'CERT_HAS_EXPIRED' } }))).toBe(false);
+    expect(isIncompleteChain(new Error('HTTP 404'))).toBe(false);
   });
 });
 
