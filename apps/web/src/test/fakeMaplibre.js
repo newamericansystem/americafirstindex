@@ -71,8 +71,16 @@ export class FakeMap {
     const l = this.getLayer(id);
     if (l) l.layout = { ...l.layout, [name]: value };
   }
+  setPaintProperty(id, name, value) {
+    const l = this.getLayer(id);
+    if (l) l.paint = { ...l.paint, [name]: value };
+  }
+  /** Features "under" a point: tests set `map.rendered = { [layerId]: [features] }`. */
+  queryRenderedFeatures(point, { layers = [] } = {}) {
+    return layers.flatMap((id) => (this.getLayer(id)?.layout?.visibility === 'none' ? [] : this.rendered?.[id] ?? []));
+  }
   setFeatureState(target, state) {
-    const k = `${target.sourceLayer}:${target.id}`;
+    const k = `${target.sourceLayer ?? target.source}:${target.id}`;
     this.featureState.set(k, { ...this.featureState.get(k), ...state });
   }
   fitBounds(bounds) {

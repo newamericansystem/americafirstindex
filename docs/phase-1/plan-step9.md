@@ -10,8 +10,9 @@ remembered in the browser by step 7's `location.js`) or a signed-in user sees:
 2. Everyone who represents them and how they're graded: U.S. House member, both U.S. senators, endorsed challengers,
    state senator and state representative, curated local officials, and upcoming election dates for their state
    (dates are added in step 10; bills and lobbying in step 9b; leave the slots ready).
-3. An **Explore** button (and plain zooming out) that reveals the national map: districts colored by rating, click a
-   district to see its member and endorsed candidate — everything the legacy map did, now on MapLibre GL.
+3. An **Explore** button (and plain zooming out) that reveals the national map: click a district to see its member
+   and endorsed candidate — everything the legacy map did, now on MapLibre GL. (The rating colors on the map were
+   dropped after review as too distracting; a member's grade shows in their panel.)
 
 Visitors without a location see the step 7 `LocationPrompt` as a prominent, non-blocking box over the national map.
 Deep links and shared links (`/district/TX-23`, articles) never show a blocking prompt.
@@ -230,7 +231,7 @@ add `https://*.blob.core.windows.net` to `connect-src`, keep `img-src` as is.
       addresses) show correct officials and correct outlines at every level.
 - [ ] Manual: the browser Network tab in personal mode shows only basemap tiles and the visitor's boundary GeoJSON;
       boundary tiles load only after Explore or zooming out.
-- [ ] Manual: Explore mode reproduces the legacy map: ratings colors, district click panels, carousel fly-to (screenshots
+- [ ] Manual: Explore mode reproduces the legacy map (without its rating colors): district click panels, carousel fly-to (screenshots
       of the full map, LA-6, TX-23 compared with the legacy map before deletion).
 - [ ] Lighthouse mobile score ≥ 85 for performance and accessibility on `/` with and without a saved location in dev.
 

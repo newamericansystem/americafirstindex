@@ -5,7 +5,6 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
 import { api } from '../../lib/api';
-import { finalColorBucket } from '../../data/congress';
 import {
   CONUS_BOUNDS,
   EXPLORE_LAYERS,
@@ -18,6 +17,8 @@ import {
   bboxBounds,
   exploreLayers,
   maskFeature,
+  personalHitLayerId,
+  personalHitOpacity,
   personalLayers,
   personalSourceId,
   tilesSource,
@@ -58,7 +59,8 @@ function setVisibility(map, ids, visible) {
  * The site map (MapLibre GL + PMTiles), used by the landing page in two modes:
  * - `personal`: only the visitor's own boundaries (GeoJSON from `/v1/boundaries/:type/:key`) over the basemap,
  *   with the rest of the country dimmed; no boundary tiles are downloaded.
- * - `explore`: the national map from the published boundary tiles, congressional districts colored by rating.
+ * - `explore`: the national map from the published boundary tiles, one boundary type at a time.
+ * In both, tapping a district (the selected level in personal mode) calls `onSelect({ type, key, name })`.
  * Zooming out well past the personal view, or the Explore button, asks the parent to switch with `onModeChange`.
  */
 export default function AfiMap({
@@ -67,7 +69,6 @@ export default function AfiMap({
   personal = null,
   tiles = null,
   basemap = null,
-  ratings = null,
   focus = null,
   onSelect,
 }) {
@@ -83,12 +84,15 @@ export default function AfiMap({
   const programmaticRef = useRef(false);
   const modeRef = useRef(mode);
   const layerRef = useRef(layer);
+  const levelRef = useRef(level);
+  const personalHoverRef = useRef(null);
   const selectedRef = useRef(null);
   const hoverRef = useRef(null);
   const onSelectRef = useRef(onSelect);
   const onModeChangeRef = useRef(onModeChange);
   modeRef.current = mode;
   layerRef.current = layer;
+  levelRef.current = level;
   onSelectRef.current = onSelect;
   onModeChangeRef.current = onModeChange;
 
@@ -135,6 +139,31 @@ export default function AfiMap({
     map.once('load', markReady);
     map.once('load', collapseAttribution);
     map.on('error', (e) => console.warn('map error', e?.error?.message ?? e));
+
+    // Personal mode: the selected level's district opens who represents it.
+    const personalFeatureAt = (point) => {
+      if (modeRef.current !== 'personal') return null;
+      const id = personalHitLayerId(levelRef.current);
+      if (!map.getLayer(id)) return null;
+      return map.queryRenderedFeatures(point, { layers: [id] })?.[0] ?? null;
+    };
+    const setPersonalHover = (next) => {
+      if (personalHoverRef.current?.id === next?.id && personalHoverRef.current?.source === next?.source) return;
+      if (personalHoverRef.current) map.setFeatureState(personalHoverRef.current, { hover: false });
+      personalHoverRef.current = next;
+      if (next) map.setFeatureState(next, { hover: true });
+    };
+    map.on('click', (e) => {
+      const f = personalFeatureAt(e.point);
+      if (!f) return;
+      onSelectRef.current?.({ type: levelRef.current, key: f.properties.key, name: f.properties.name });
+    });
+    map.on('mousemove', (e) => {
+      if (modeRef.current !== 'personal') return;
+      const f = personalFeatureAt(e.point);
+      map.getCanvas().style.cursor = f ? 'pointer' : '';
+      setPersonalHover(f ? { source: personalSourceId(levelRef.current), id: f.properties.key } : null);
+    });
     map.on('zoomend', () => {
       const z = map.getZoom();
       setZoom(z);
@@ -174,11 +203,12 @@ export default function AfiMap({
         } else {
           map.addSource(personalSourceId(type), {
             type: 'geojson',
+            promoteId: 'key',
             data: { type: 'Feature', properties: { key: f.key, name: f.name }, geometry: f.geometry },
           });
         }
       }
-      for (const l of personalLayers(Object.keys(next))) map.addLayer(l);
+      for (const l of personalLayers(Object.keys(next), levelRef.current)) map.addLayer(l);
       setShapes(next);
       if (!next.cd && !next.state) setError('Your district map could not be loaded.');
     });
@@ -194,13 +224,29 @@ export default function AfiMap({
     fit(bboxBounds(fitTarget.bbox), { record: true });
   }, [ready, mode, fitTarget]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Show the personal layers only in personal mode.
+  // Personal layers show only in personal mode; Explore's boundary tiles (the chosen type and state lines) only in
+  // Explore, so returning to My Area leaves just the visitor's own districts.
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
     const ids = (map.getStyle()?.layers ?? []).map((l) => l.id).filter((id) => id.startsWith('mine-'));
     setVisibility(map, ids, mode === 'personal');
-  }, [ready, mode, shapes]);
+    setLayerVisibility(layer);
+    if (mode !== 'personal') {
+      if (personalHoverRef.current) map.setFeatureState(personalHoverRef.current, { hover: false });
+      personalHoverRef.current = null;
+    }
+  }, [ready, mode, shapes]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tint the selected personal level, the one a tap opens.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    for (const { type } of PERSONAL_LEVELS) {
+      const id = personalHitLayerId(type);
+      if (map.getLayer(id)) map.setPaintProperty(id, 'fill-opacity', personalHitOpacity(type === level));
+    }
+  }, [ready, level, shapes]);
 
   // Explore mode: add the boundary tiles the first time it is entered, never before.
   useEffect(() => {
@@ -248,22 +294,14 @@ export default function AfiMap({
   function setLayerVisibility(type) {
     const map = mapRef.current;
     if (!map) return;
-    for (const l of EXPLORE_LAYERS) setVisibility(map, [`explore-${l.type}-fill`, `explore-${l.type}-line`], l.type === type);
+    const explore = modeRef.current === 'explore';
+    for (const l of EXPLORE_LAYERS) setVisibility(map, [`explore-${l.type}-fill`, `explore-${l.type}-line`], explore && l.type === type);
+    setVisibility(map, [STATE_LINES.id], explore);
   }
 
   useEffect(() => {
     if (ready) setLayerVisibility(layer);
   }, [ready, layer]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Color congressional districts by their current rating.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!ready || !map || mode !== 'explore' || !ratings || !map.getSource(TILES_SOURCE)) return;
-    for (const [key, r] of Object.entries(ratings)) {
-      const bucket = finalColorBucket(r?.final);
-      if (bucket) map.setFeatureState({ source: TILES_SOURCE, sourceLayer: 'cd', id: key }, { bucket });
-    }
-  }, [ready, mode, ratings, tiles?.url]);
 
   // Fly to a boundary (deep links, carousel cards) and select it.
   useEffect(() => {
@@ -333,34 +371,32 @@ export default function AfiMap({
 
       {mode === 'personal' && levels.length > 0 && (
         <div className="afi-map-overlay afi-map-legend" role="group" aria-label="Show district">
-          {levels.map((l) => (
-            <button
-              key={l.type}
-              type="button"
-              aria-pressed={level === l.type}
-              className={`afi-legend-item${level === l.type ? ' active' : ''}`}
-              onClick={() => {
-                setLevel(l.type);
-                if (shapes[l.type]) fit(bboxBounds(shapes[l.type].bbox), { record: true });
-              }}
-            >
-              <span className={`afi-swatch afi-swatch-${l.swatch}`} aria-hidden="true" />
-              <span>
-                {l.label}
-                {shapes[l.type]?.name && <small>{shapes[l.type].name}</small>}
-              </span>
-            </button>
-          ))}
+          <div className="afi-legend-items">
+            {levels.map((l) => (
+              <button
+                key={l.type}
+                type="button"
+                aria-pressed={level === l.type}
+                aria-label={[l.label, shapes[l.type]?.name].filter(Boolean).join(': ')}
+                className={`afi-legend-item${level === l.type ? ' active' : ''}`}
+                onClick={() => {
+                  setLevel(l.type);
+                  if (shapes[l.type]) fit(bboxBounds(shapes[l.type].bbox), { record: true });
+                }}
+              >
+                <span className={`afi-swatch afi-swatch-${l.swatch}`} aria-hidden="true" />
+                <span className="afi-legend-text">
+                  <span className="afi-legend-long">{l.label}</span>
+                  <span className="afi-legend-short">{l.short}</span>
+                  {shapes[l.type]?.name && <small>{shapes[l.type].name}</small>}
+                </span>
+              </button>
+            ))}
+          </div>
+          {/* Phones show short labels; the selected district's name goes here instead. */}
+          {shapes[level]?.name && <p className="afi-legend-current">{shapes[level].name}</p>}
+          <p className="afi-map-note afi-legend-hint">Tap the highlighted district to see who represents it.</p>
           {precinctNote && <p className="afi-map-note">Precinct boundaries as of 2020; your county may have changed them.</p>}
-        </div>
-      )}
-
-      {mode === 'explore' && layer === 'cd' && tiles?.url && (
-        <div className="afi-map-overlay afi-map-ratings" aria-label="Rating colors">
-          <span><i style={{ background: 'rgba(212,173,82,.35)' }} />Unrated</span>
-          <span><i style={{ background: '#e8503e' }} />0–50%</span>
-          <span><i style={{ background: '#e88c28' }} />50–80%</span>
-          <span><i style={{ background: '#5cc840' }} />80–100%</span>
         </div>
       )}
 
