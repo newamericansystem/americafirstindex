@@ -238,7 +238,10 @@ Routes (Mailer or Admin): `GET /v1/admin/email/messages?status=&category=&campai
   from the database (same code path as `sendEmail`). `npm run seed:test-elections -w @afi/api -- TX` seeds fake TEST
   elections (refuses in prod).
 - **Event Grid:** `deploy-env.yml` creates system topic `evgt-acs-{env}` and subscription `email-delivery-reports` after
-  the jobs deploy. Still to verify in dev that report `messageId` equals the `beginSend` operation id.
+  the web deploy (last, so it can't block the apps). It needs the `Microsoft.EventGrid` resource provider registered on
+  the subscription, which the deploy identity can't do: **HUMAN** (subscription Owner/Contributor), once per subscription:
+  `az provider register --namespace Microsoft.EventGrid`. Until then the step warns and skips; email still sends, but
+  rows stay `sent`. Still to verify in dev that report `messageId` equals the `beginSend` operation id.
 
 ## Rollback
 
