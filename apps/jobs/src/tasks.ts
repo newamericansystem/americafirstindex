@@ -1,8 +1,13 @@
 import { syncMemberBills, syncMembers, type Logger } from '@afi/congress';
-import { getCongressClient, intSetting } from './lib/congress.ts';
+import { getCongressClient, intSetting, secret } from './lib/congress.ts';
 import { cleanupAuth, reresolveUsers } from '@afi/db/accounts-maintenance';
 import { getDb } from './lib/db.ts';
-import { syncLegislatorPhotos, syncStateLegislators } from '@afi/openstates';
+import { OpenStatesClient, refreshStateBill, syncLegislatorPhotos, syncStateBills, syncStateLegislators } from '@afi/openstates';
+import { FecClient, LdaClient, syncLda, syncMemberCommittees } from '@afi/lda';
+import { refreshFederalBill } from '@afi/congress';
+import { bills, trackedBills } from '@afi/db';
+import { parseFederalBillId } from '@afi/shared';
+import { eq, ne } from 'drizzle-orm';
 import { mediaStore } from './lib/media.ts';
 
 /** Handlers shared by the timer functions and the local CLI. */
@@ -47,6 +52,84 @@ export const tasks = {
     }
     const result = await syncLegislatorPhotos(getDb(), { log, store });
     log.info('syncLegislatorPhotos finished', result);
+    return result;
+  },
+
+  /** Open States bills for each state (`STATES=TX,WY` limits a backfill); resumes where the last run stopped. */
+  async syncStateBills(log: Logger) {
+    const apiKey = secret('OPENSTATES_API_KEY');
+    if (!apiKey) {
+      log.warn('syncStateBills skipped: OPENSTATES_API_KEY is not set');
+      return null;
+    }
+    const states = process.env.STATES?.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+    const client = new OpenStatesClient({
+      apiKey,
+      perMinute: intSetting('OPENSTATES_REQUESTS_PER_MINUTE', 10),
+      maxRequests: intSetting('OPENSTATES_MAX_REQUESTS', 450),
+    });
+    const result = await syncStateBills(getDb(), client, { log, states: states?.length ? states : undefined });
+    log.info('syncStateBills finished', { ...result, requestsLeft: client.budgetLeft() });
+    return result;
+  },
+
+  /** Refreshes every tracked (not archived) bill from Congress.gov or Open States. */
+  async syncTrackedBills(log: Logger) {
+    const db = getDb();
+    const rows = await db
+      .select({ id: bills.id, jurisdiction: bills.jurisdiction, sourceId: bills.sourceId })
+      .from(trackedBills)
+      .innerJoin(bills, eq(bills.id, trackedBills.billId))
+      .where(ne(trackedBills.status, 'archived'));
+    const openStatesKey = secret('OPENSTATES_API_KEY');
+    const openStates = openStatesKey
+      ? new OpenStatesClient({ apiKey: openStatesKey, perMinute: intSetting('OPENSTATES_REQUESTS_PER_MINUTE', 10), maxRequests: 100 })
+      : null;
+    const result = { refreshed: 0, missing: 0, skipped: 0, errors: 0 };
+    for (const row of rows) {
+      try {
+        let found: boolean | null = null;
+        const federal = parseFederalBillId(row.id);
+        if (federal) found = await refreshFederalBill(db, getCongressClient(), federal);
+        else if (openStates && row.sourceId) found = !!(await refreshStateBill(db, openStates, { state: row.jurisdiction, sourceId: row.sourceId }));
+        if (found === null) result.skipped++;
+        else if (found) result.refreshed++;
+        else {
+          result.missing++;
+          log.warn('tracked bill not found upstream', { billId: row.id });
+        }
+      } catch (err) {
+        result.errors++;
+        log.warn('tracked bill refresh failed', { billId: row.id, error: (err as Error).message });
+      }
+    }
+    log.info('syncTrackedBills finished', result);
+    return result;
+  },
+
+  /** FEC committees of current members (bioguide → FEC IDs from congress-legislators), for LD-203 matching. */
+  async syncMemberCommittees(log: Logger) {
+    const apiKey = secret('CONGRESS_API_KEY'); // an api.data.gov key; OpenFEC accepts it
+    if (!apiKey) throw new Error('CONGRESS_API_KEY is not set');
+    const fec = new FecClient({ apiKey, perMinute: intSetting('FEC_REQUESTS_PER_MINUTE', 15) });
+    const result = await syncMemberCommittees(getDb(), fec, { log });
+    log.info('syncMemberCommittees finished', result);
+    if (result.coverage < 90) log.warn('under 90% of current members have an FEC committee', { coverage: result.coverage });
+    return result;
+  },
+
+  /** LD-203 contributions and LD-1/LD-2 filings posted since the last run, then contribution matching. */
+  async syncLda(log: Logger) {
+    const apiKey = secret('LDA_API_KEY');
+    if (!apiKey) log.warn('LDA_API_KEY is not set; using the anonymous rate limit (15 requests a minute)');
+    const client = new LdaClient({ apiKey });
+    const minutes = intSetting('LDA_MAX_MINUTES', 25);
+    const result = await syncLda(getDb(), client, {
+      log,
+      maxRequests: intSetting('LDA_MAX_REQUESTS', 2_400),
+      deadline: new Date(Date.now() + minutes * 60_000),
+    });
+    log.info('syncLda finished', result);
     return result;
   },
 

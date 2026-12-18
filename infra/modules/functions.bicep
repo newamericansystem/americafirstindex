@@ -50,6 +50,7 @@ resource app 'Microsoft.Web/sites@2024-11-01' = {
         { name: 'CONGRESS_API_KEY', value: kvRef(keyVaultUri, 'congress-api-key') }
         { name: 'ACS_CONNECTION_STRING', value: kvRef(keyVaultUri, 'acs-connection-string') }
         { name: 'OPENSTATES_API_KEY', value: kvRef(keyVaultUri, 'openstates-api-key') }
+        { name: 'LDA_API_KEY', value: kvRef(keyVaultUri, 'lda-api-key') } // Senate LDA API (lda.gov); step 9b
         { name: 'MAIL_FROM', value: mailFrom }
         { name: 'PUBLIC_WEB_ORIGIN', value: publicWebOrigin }
         { name: 'API_ORIGIN', value: apiOrigin }
