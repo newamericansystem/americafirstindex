@@ -3,6 +3,7 @@ import { and, asc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { Jimp } from 'jimp';
 import { stateLegislators, type Db } from '@afi/db';
 import type { Logger } from './sync.ts';
+import { getWithIntermediates, isIncompleteChain, missingIntermediates } from './tls-chain.ts';
 
 /** Where thumbnails go: the public media container (content-addressed, so never overwritten with other bytes). */
 export interface PhotoStore {
@@ -25,7 +26,11 @@ export type SyncLegislatorPhotosResult = { copied: number; failed: number; remai
 
 /** Displayed at 84×104 CSS px; 240×300 covers 2.5× screens. */
 const THUMB = { w: 240, h: 300 };
-const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
+/** Some legislatures publish full-resolution camera files (Oklahoma's Senate: 11–12 MB). */
+const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 45_000;
+/** Illinois and Ohio refuse requests without a browser-style user agent; this one is honest about what it is. */
+const REQUEST_HEADERS = { 'user-agent': 'Mozilla/5.0 (compatible; AFI-photo-sync/1.0)', accept: 'image/*' };
 const MAX_INPUT_PIXELS = 40_000_000;
 
 /** Decodable by jimp's pure-JS codecs (the jobs bundle cannot carry native image libraries). */
@@ -37,8 +42,21 @@ function imageType(buf: Buffer): string | null {
   return null;
 }
 
-async function download(url: string, fetchImpl: typeof fetch): Promise<Buffer> {
-  const res = await fetchImpl(url, { signal: AbortSignal.timeout(20_000), redirect: 'follow' });
+/** Per run: the intermediates each host left out of its certificate chain (one lookup per host, not per photo). */
+export type IntermediatesCache = Map<string, Promise<string[]>>;
+
+export async function downloadPhoto(url: string, fetchImpl: typeof fetch = fetch, intermediates: IntermediatesCache = new Map()): Promise<Buffer> {
+  let res: Response;
+  try {
+    res = await fetchImpl(url, { headers: REQUEST_HEADERS, signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS), redirect: 'follow' });
+  } catch (err) {
+    if (!isIncompleteChain(err)) throw err;
+    const { hostname, port } = new URL(url);
+    const key = `${hostname}:${port || 443}`;
+    if (!intermediates.has(key)) intermediates.set(key, missingIntermediates(hostname, Number(port) || 443));
+    const extraCa = await intermediates.get(key)!;
+    return getWithIntermediates(url, { headers: REQUEST_HEADERS, timeoutMs: DOWNLOAD_TIMEOUT_MS, maxBytes: MAX_DOWNLOAD_BYTES, extraCa });
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const declared = Number(res.headers.get('content-length') ?? 0);
   if (declared > MAX_DOWNLOAD_BYTES) throw new Error(`too large (${declared} bytes)`);
@@ -84,13 +102,14 @@ export async function syncLegislatorPhotos(db: Db, opts: SyncLegislatorPhotosOpt
 
   const result: SyncLegislatorPhotosResult = { copied: 0, failed: 0, remaining: 0 };
   const failures: string[] = [];
+  const intermediates: IntermediatesCache = new Map();
   let next = 0;
   const worker = async () => {
     while (next < rows.length && Date.now() - started < budgetMs) {
       const row = rows[next++]!;
       const url = row.imageUrl!;
       try {
-        const thumb = await makeThumbnail(await download(url, fetchImpl));
+        const thumb = await makeThumbnail(await downloadPhoto(url, fetchImpl, intermediates));
         const path = `legislators/${createHash('sha256').update(thumb).digest('hex').slice(0, 32)}.jpg`;
         await store.put(path, thumb, 'image/jpeg');
         await db
