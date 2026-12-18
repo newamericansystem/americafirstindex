@@ -67,3 +67,40 @@ export declare function sameDistrict(openStates: string, ours: { code: string; n
 
 export declare const STATE_TIMEZONE: Readonly<Record<string, string>>;
 export declare function stateTimezone(state: string | null | undefined): string | null;
+
+export declare const FEDERAL_BILL_PREFIX: Readonly<Record<string, string>>;
+export declare function congressForYear(year: number | string): number;
+export declare function federalBillId(congress: number | string, billType: string, billNumber: string | number): string;
+export declare function federalBillIdentifier(billType: string, billNumber: string | number): string;
+export declare function parseFederalBillId(id: string | null | undefined): { congress: number; billType: string; billNumber: string } | null;
+export declare function stateBillId(state: string, session: string, identifier: string): string;
+export declare function parseBillReferences(text: string | null | undefined, year: number): string[];
+
+export declare const LDA_ISSUES: Readonly<Record<string, string>>;
+export declare function ldaIssueLabel(code: string): string;
+
+export declare class TokenBucket {
+  constructor(options: { perMinute: number; burst?: number; now?: () => number; sleep?: (ms: number) => Promise<void> });
+  readonly perMinute: number;
+  readonly burst: number;
+  take(): Promise<void>;
+}
+export declare class HttpJsonError extends Error {
+  readonly status: number | null;
+  readonly path: string;
+}
+export declare function retryAfterMs(header: string | null | undefined): number | null;
+export declare function getJson(
+  url: string | URL,
+  options?: {
+    fetch?: typeof fetch;
+    headers?: Record<string, string>;
+    bucket?: TokenBucket;
+    label?: string;
+    timeoutMs?: number;
+    retryDelaysMs?: readonly number[];
+    maxRetryAfterMs?: number;
+    allow404?: boolean;
+    sleep?: (ms: number) => Promise<void>;
+  },
+): Promise<any>;

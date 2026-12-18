@@ -1,9 +1,9 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { memberBills, members } from '@afi/db';
+import { billSponsors, bills, members } from '@afi/db';
 import { insertMemberIfMissing, normalizeMemberDetail, refreshMemberBills } from '@afi/congress';
-import { parseDistKey } from '@afi/shared';
+import { parseDistKey, parseFederalBillId } from '@afi/shared';
 import { badRequest, HttpError, notFound } from '../lib/http-errors.ts';
 import { bioguideIdParam as bioguideId } from '../lib/params.ts';
 
@@ -155,25 +155,30 @@ const memberRoutes: FastifyPluginAsync = async (app) => {
         }
       }
 
-      const bills = await app.db
-        .select()
-        .from(memberBills)
-        .where(eq(memberBills.bioguideId, id))
-        .orderBy(sql`${memberBills.introducedDate} DESC NULLS LAST`, desc(memberBills.congress), desc(memberBills.billNumber))
+      // Bills this member sponsored (cosponsorships are served by /v1/legislation).
+      const rows = await app.db
+        .select({ bill: bills })
+        .from(billSponsors)
+        .innerJoin(bills, eq(bills.id, billSponsors.billId))
+        .where(and(eq(billSponsors.personKind, 'member'), eq(billSponsors.personId, id), eq(billSponsors.role, 'sponsor')))
+        .orderBy(sql`${bills.introducedDate} DESC NULLS LAST`, desc(bills.session), sql`length(${bills.id}) DESC`, desc(bills.id))
         .limit(limit);
 
       if (stale) reply.header('x-afi-stale', '1');
       reply.header('cache-control', `public, max-age=${stale ? 60 : 900}`);
       return {
-        bills: bills.map((b) => ({
-          congress: b.congress,
-          type: b.billType,
-          number: b.billNumber,
-          title: b.title,
-          introducedDate: b.introducedDate,
-          latestAction: b.latestActionText ? { text: b.latestActionText, date: b.latestActionDate } : null,
-          url: b.url,
-        })),
+        bills: rows.map(({ bill: b }) => {
+          const ref = parseFederalBillId(b.id);
+          return {
+            congress: ref?.congress ?? Number(b.session),
+            type: ref?.billType ?? null,
+            number: ref?.billNumber ?? null,
+            title: b.title,
+            introducedDate: b.introducedDate,
+            latestAction: b.latestActionText ? { text: b.latestActionText, date: b.latestActionDate } : null,
+            url: b.url,
+          };
+        }),
       };
     },
   );

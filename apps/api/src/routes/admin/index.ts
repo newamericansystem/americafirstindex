@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import multipart from '@fastify/multipart';
-import { count, desc, eq } from 'drizzle-orm';
-import { auditLog, endorsements, ratingPeriods } from '@afi/db';
+import { and, count, desc, eq } from 'drizzle-orm';
+import { auditLog, endorsements, ldaContributions, ratingPeriods } from '@afi/db';
 import adminAuth, { hasRole, requireRole, type AdminTokenVerifier } from '../../plugins/admin-auth.ts';
 import { currentPeriod } from '../../services/ratings.ts';
 import endorsementAdminRoutes from './endorsements.ts';
@@ -9,6 +9,8 @@ import ratingAdminRoutes from './ratings.ts';
 import auditAdminRoutes from './audit.ts';
 import userAdminRoutes from './users.ts';
 import localOfficialAdminRoutes from './local-officials.ts';
+import trackedBillAdminRoutes from './tracked-bills.ts';
+import ldaAdminRoutes from './lda.ts';
 
 /** Everything under `/v1/admin`: bearer-token auth, role checks, no caching, no cookies. */
 const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = async (app, { verify }) => {
@@ -27,6 +29,10 @@ const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = a
       .select({ n: count() })
       .from(ratingPeriods)
       .where(eq(ratingPeriods.status, 'draft'));
+    const [suggested] = await app.db
+      .select({ n: count() })
+      .from(ldaContributions)
+      .where(and(eq(ldaContributions.matchStatus, 'suggested'), eq(ldaContributions.superseded, false)));
     const current = await currentPeriod(app.db, 'house');
     const recent = hasRole(req.admin!, ['Admin'])
       ? await app.db.select().from(auditLog).orderBy(desc(auditLog.createdAt), desc(auditLog.id)).limit(10)
@@ -37,6 +43,7 @@ const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = a
         current: current ? { id: current.id, label: current.label, publishedAt: current.publishedAt } : null,
         drafts: drafts?.n ?? 0,
       },
+      ldaSuggested: suggested?.n ?? 0,
       recentActivity: recent,
     };
   });
@@ -46,6 +53,8 @@ const adminRoutes: FastifyPluginAsync<{ verify: AdminTokenVerifier | null }> = a
   await app.register(auditAdminRoutes);
   await app.register(userAdminRoutes);
   await app.register(localOfficialAdminRoutes);
+  await app.register(trackedBillAdminRoutes);
+  await app.register(ldaAdminRoutes);
 };
 
 export default adminRoutes;

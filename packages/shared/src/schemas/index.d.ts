@@ -175,3 +175,32 @@ export declare function parseLocalOfficialsCsv(text: string): {
   errors: { line: number; message: string }[];
   warnings: { line: number; message: string }[];
 };
+
+export type TrackedBillPosition = 'support' | 'oppose' | 'watching';
+export type IssueTag = 'immigration' | 'economy' | 'social' | 'foreign';
+export declare const TRACKED_BILL_POSITIONS: readonly TrackedBillPosition[];
+export declare const ISSUE_TAGS: readonly IssueTag[];
+export declare const BILL_ID_RE: RegExp;
+export interface TrackedBillValues {
+  summary: string;
+  position: TrackedBillPosition | null;
+  issueTags: IssueTag[];
+  sortOrder: number;
+}
+export declare const TrackedBillCreate: z.ZodType<TrackedBillValues & { billId: string }, unknown>;
+export declare const TrackedBillPatch: z.ZodType<Partial<TrackedBillValues> & { updatedAt: string }, unknown>;
+export interface TrackedBillListQueryValue extends PageQueryValue {
+  status?: ContentStatus;
+  jurisdiction?: string;
+  q?: string;
+}
+export declare const TrackedBillListQuery: z.ZodType<TrackedBillListQueryValue, unknown>;
+export declare const BillSearchQuery: z.ZodType<{ q: string; jurisdiction: string; session?: string; limit: number }, unknown>;
+
+export type LdaMatchStatus = 'unmatched' | 'suggested' | 'approved' | 'rejected';
+export declare const LDA_MATCH_STATUSES: readonly LdaMatchStatus[];
+export declare const LdaMatchListQuery: z.ZodType<PageQueryValue & { status: LdaMatchStatus; q?: string }, unknown>;
+export type LdaMatchActionValue =
+  | { action: 'approve' | 'reject' | 'reset'; expectedStatus: LdaMatchStatus }
+  | { action: 'assign'; bioguideId: string; expectedStatus: LdaMatchStatus };
+export declare const LdaMatchAction: z.ZodType<LdaMatchActionValue, unknown>;

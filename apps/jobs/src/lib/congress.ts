@@ -12,6 +12,12 @@ export function getCongressClient(): CongressClient {
   return client;
 }
 
+/** A secret app setting, or null when unset or an unresolved Key Vault reference ("@Microsoft.KeyVault(...)"). */
+export function secret(name: string): string | null {
+  const v = process.env[name]?.trim();
+  return v && !v.startsWith('@Microsoft.KeyVault') ? v : null;
+}
+
 export function intSetting(name: string, fallback: number): number {
   const n = Number(process.env[name]);
   return Number.isInteger(n) && n >= 0 ? n : fallback;

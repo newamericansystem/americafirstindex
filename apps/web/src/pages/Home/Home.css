@@ -121,6 +121,29 @@
 .hm-section .hm-btn{color:var(--bg)}
 .hm-section .hm-btn-line{color:var(--gold)}
 .hm-section .hm-btn-line:hover{color:var(--bg)}
+.hm-tabs{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
+.hm-tab{min-height:44px;padding:.5rem 1rem;border-radius:6px;border:2px solid var(--gold);background:transparent;color:var(--gold);font:inherit;font-size:1rem;font-weight:700;cursor:pointer}
+.hm-tab-on{background:var(--gold);color:var(--bg)}
+.hm-tab:focus-visible{outline:3px solid var(--gold-hot);outline-offset:2px}
+.hm-billlist{list-style:none;display:flex;flex-direction:column;gap:.75rem}
+.hm-bill{position:relative}
+.hm-bill-head{font-size:1rem}
+.hm-bill-title{font-size:1.1rem;line-height:1.4;margin:.15rem 0 .35rem}
+.hm-bill-summary{margin-top:.6rem;font-size:1rem;line-height:1.55;color:var(--gold-white)}
+.hm-bill-summary p+p{margin-top:.5rem}
+.hm-bill-summary ul,.hm-bill-summary ol{padding-left:1.25rem}
+.hm-position{float:right;margin:0 0 .5rem .75rem;padding:.2rem .6rem;border-radius:999px;font-size:.9rem;font-weight:700;border:1px solid var(--gold)}
+.hm-position-support{background:var(--green);border-color:var(--green);color:var(--bg)}
+.hm-position-oppose{background:var(--red);border-color:var(--red);color:var(--bg)}
+.hm-position-watching{color:var(--gold)}
+.hm-lobby{margin-bottom:.75rem}
+.hm-lobby summary{cursor:pointer;display:flex;flex-direction:column;gap:.2rem;min-height:44px;list-style-position:outside}
+.hm-lobby-name{font-family:'Playfair Display',serif;font-weight:900;font-size:1.2rem}
+.hm-lobby-list{margin:1rem 0 0 1.25rem;display:flex;flex-direction:column;gap:1rem}
+.hm-lobby-reg{font-size:1.05rem}
+.hm-lobby-contribs{list-style:none;display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin:.35rem 0;font-size:.95rem}
+.hm-lobby-issues{font-size:1rem;line-height:1.5}
+.hm-lobby-footer{font-size:.95rem;margin-top:.5rem}
 .hm-page .pg-ft p{font-size:.75rem}
 
 @media (max-width:768px){

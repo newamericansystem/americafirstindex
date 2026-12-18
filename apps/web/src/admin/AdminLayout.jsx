@@ -7,6 +7,8 @@ const NAV = [
   { to: '/admin/endorsements', label: 'Endorsements', roles: ['Editor'] },
   { to: '/admin/ratings', label: 'Ratings', roles: ['Editor'] },
   { to: '/admin/local-officials', label: 'Local officials', roles: ['Editor'] },
+  { to: '/admin/tracked-bills', label: 'Tracked bills', roles: ['Editor'] },
+  { to: '/admin/lobbying', label: 'Lobbying matches', roles: ['Editor'] },
   { to: '/admin/subscribers', label: 'Subscribers', roles: ['Admin'] },
   { to: '/admin/event-qr', label: 'Event QR code' },
   { to: '/admin/audit', label: 'Audit log', roles: ['Admin'] },

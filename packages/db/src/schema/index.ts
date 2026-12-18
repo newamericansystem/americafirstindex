@@ -6,3 +6,5 @@ export * from './ratings.ts';
 export * from './boundaries.ts';
 export * from './users.ts';
 export * from './officials.ts';
+export * from './bills.ts';
+export * from './lobbying.ts';

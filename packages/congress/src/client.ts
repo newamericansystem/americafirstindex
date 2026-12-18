@@ -95,6 +95,25 @@ export class CongressClient {
     return json?.sponsoredLegislation ?? [];
   }
 
+  /** Raw `cosponsoredLegislation` entries, newest first. */
+  async getCosponsoredLegislation(
+    bioguideId: string,
+    { limit = 20, signal }: RequestOptions & { limit?: number } = {},
+  ): Promise<any[]> {
+    const url = this.#url(`member/${encodeURIComponent(bioguideId)}/cosponsored-legislation`, {
+      limit: String(limit),
+    });
+    const json = await this.#getJson(url, { signal });
+    return json?.cosponsoredLegislation ?? [];
+  }
+
+  /** Raw `/bill/{congress}/{type}/{number}` `bill` object, or null if Congress.gov does not know it. */
+  async getBill(congress: number, billType: string, billNumber: string, opts: RequestOptions = {}): Promise<any | null> {
+    const path = `bill/${congress}/${encodeURIComponent(billType.toLowerCase())}/${encodeURIComponent(billNumber)}`;
+    const json = await this.#getJson(this.#url(path), opts, { allow404: true });
+    return json?.bill ?? null;
+  }
+
   #url(path: string, params: Record<string, string> = {}): URL {
     const url = new URL(path, this.#base);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);

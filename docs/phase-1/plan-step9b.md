@@ -158,12 +158,13 @@ LDA issue-code labels: add the official list (about 80 codes) to `packages/share
 
 ## Verification
 
-- [ ] Tests: name normalization and matching (exact committee, unique honoree, ambiguous honoree stays suggested,
+- [x] Tests: name normalization and matching (exact committee, unique honoree, ambiguous honoree stays suggested,
       rejected never shown); bill-reference parsing; `/v1/legislation` ordering and limits; lobbying response shows only
       approved matches; tracked-bill publish requires a summary.
 - [ ] Data checks in dev: ≥ 90% of current members have at least one FEC committee; spot-check five members' LD-203
       totals against the filings on the LDA website; spot-check five Texas legislators' sponsored bills on Open States.
-- [ ] Copy review: no UI string says a lobbying organization "supports" or "opposes" anything.
+- [x] Copy review: no UI string says a lobbying organization "supports" or "opposes" anything. (The only such words
+      are in the required footer, which says reports do not state it; a component test checks the rest of the section.)
 - [ ] **HUMAN**: the political-law review (step 12) covers tracked-bill positions and the lobbying presentation.
 
 ## Acceptance criteria
@@ -171,6 +172,27 @@ LDA issue-code labels: add the official list (about 80 codes) to `packages/share
 - [ ] The landing page shows tracked and sponsored federal and state bills for the visitor's representatives.
 - [ ] Each member of Congress shows LDA-reported contributions (approved matches only) and the lobbied-on issues, with source links.
 - [ ] Editors manage tracked bills and review lobbying matches in the admin panel.
+
+## Implementation notes
+
+- **LDA API** (checked 2026-12-18 against the OpenAPI document at `https://lda.gov/api/openapi/v1/`): lda.senate.gov
+  was deprecated on 2026-01-09 and retired on 2026-07-31; the base URL is now `https://lda.gov/api/v1/`. Auth is
+  `Authorization: Token <key>` (anonymous allowed). Limits: 120 requests/minute with a key, 15 without; 429 with
+  `Retry-After`. Pages hold at most 25 results, and paging past page 1 needs a filter (`filing_dt_posted_after`).
+  The job uses 100/minute and stops after 25 minutes; the two-year backfill (~8,000 requests) spans a few daily runs.
+- **Amendments**: an LD-203 report marks earlier reports of the same filer (registrant, lobbyist), year and period as
+  `superseded`; superseded items are never shown. An amendment that removes every item has no rows and does not
+  supersede (rare; parking lot if it matters).
+- **Open States**: session CSV downloads (from the jurisdiction's `legislative_sessions[].downloads`) load the current
+  session when available, falling back to the API (20 bills a page). Defaults: 10 requests/minute and 450 per run
+  (`OPENSTATES_REQUESTS_PER_MINUTE`, `OPENSTATES_MAX_REQUESTS`). "Current" is the latest regular session plus the
+  special sessions after it; the previous regular session is kept and updated, not backfilled.
+- **Schema additions** beyond the sketch: `bills.introduced_date` (the step 4 legislation route orders by it),
+  `item_index`/`posted_at`/`filing_type` and unique `(filing_uuid, item_index)` on the LDA tables (idempotent
+  re-syncs), `lda_contributions.superseded`/`reviewed_by`/`reviewed_at`, `member_committees.designation`,
+  `members.nickname` (honoree variants), and `sync_cursors`.
+- `member_bills` rollback: `packages/db/rollback/0013_migrate_member_bills.down.sql` (manual; delete after prod
+  verification).
 
 ## Rollback
 

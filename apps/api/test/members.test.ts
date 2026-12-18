@@ -34,6 +34,8 @@ const congress = {
   listCurrentMembers: vi.fn(),
   getMember: vi.fn(),
   getSponsoredLegislation: vi.fn(),
+  getCosponsoredLegislation: vi.fn(async () => []),
+  getBill: vi.fn(),
 } satisfies Record<keyof CongressSource, unknown>;
 
 let app: FastifyInstance;
@@ -162,7 +164,7 @@ describe('GET /v1/members', () => {
 
 describe('GET /v1/members/:bioguideId/legislation', () => {
   beforeEach(async () => {
-    await app.db.execute(sql`TRUNCATE member_bills`);
+    await app.db.execute(sql`TRUNCATE bills CASCADE`);
     await app.db.update(members).set({ billsSyncedAt: null }).where(eq(members.bioguideId, 'L000595'));
   });
 
