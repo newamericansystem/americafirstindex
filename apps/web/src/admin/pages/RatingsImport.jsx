@@ -56,7 +56,7 @@ export default function RatingsImport() {
     setBusy(true);
     try {
       await adminApi(`/ratings/periods/${imported.period.id}/publish`, { method: 'POST' });
-      toast(chamber === 'senate' ? 'Published. The landing page updates within 10 minutes.' : 'Published. Map colors update within 5 minutes.');
+      toast(chamber === 'senate' ? 'Published. The landing page updates within 10 minutes.' : 'Published. Grades on the site update within 5 minutes.');
       navigate(`/admin/ratings/${imported.period.id}`);
     } catch (err) {
       toast(err.message, 'error');

@@ -116,7 +116,22 @@ export async function sendQueuedEmail(deps: SendDeps, id: string, { finalAttempt
     .where(and(eq(emailMessages.id, id), eq(emailMessages.status, 'queued')))
     .returning();
   if (!msg) return 'not_queued';
+  try {
+    return await sendClaimed(deps, msg, finalAttempt);
+  } catch (err) {
+    if (err instanceof RetryableSendError) throw err;
+    // An unexpected error (say, the database) after the claim: give it back, or the queue's redelivery would find the
+    // row in `sending` and drop it. A retry that repeats an accepted ACS send reuses its operation id (the row id).
+    await finish(db, id, 'queued', { error: String((err as Error).message ?? err).slice(0, 500) }).catch(() => {});
+    throw err;
+  }
+}
 
+type ClaimedMessage = typeof emailMessages.$inferSelect;
+
+async function sendClaimed(deps: SendDeps, msg: ClaimedMessage, finalAttempt: boolean): Promise<SendOutcome> {
+  const { db } = deps;
+  const id = msg.id;
   if (!msg.toEmail) {
     await finish(db, id, 'skipped', { error: 'no_recipient' });
     return 'skipped';
@@ -181,7 +196,7 @@ export async function sendQueuedEmail(deps: SendDeps, id: string, { finalAttempt
   }
 
   try {
-    const { providerMessageId } = await deps.transport.send({ to: msg.toEmail, ...rendered, headers, category: msg.category });
+    const { providerMessageId } = await deps.transport.send({ id: msg.id, to: msg.toEmail, ...rendered, headers, category: msg.category });
     await finish(db, id, 'sent', { providerMessageId, sentAt: new Date(), error: null });
     return 'sent';
   } catch (err) {

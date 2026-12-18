@@ -137,6 +137,17 @@ const electionAdminRoutes: FastifyPluginAsync = async (app) => {
         .set({ ...fields, updatedBy: actorLabel(req), updatedAt: sql`now()` })
         .where(eq(elections.id, id))
         .returning();
+      const electionDay = deadlines?.find((d) => d.kind === 'election_day');
+      if (electionDay && electionDay.date !== row!.electionDate) {
+        throw badRequest('The Election Day deadline must be on the election date');
+      }
+      if (!deadlines && row!.electionDate !== before.electionDate) {
+        // Election Day follows the election date, so reminders and the .ics never use the old one.
+        await tx
+          .update(electionDeadlines)
+          .set({ date: row!.electionDate })
+          .where(and(eq(electionDeadlines.electionId, id), eq(electionDeadlines.kind, 'election_day')));
+      }
       if (deadlines) {
         // A published election keeps its Election Day deadline.
         const list = row!.status === 'published' && !deadlines.some((d) => d.kind === 'election_day')
@@ -146,7 +157,7 @@ const electionAdminRoutes: FastifyPluginAsync = async (app) => {
       }
       const after = await deadlinesOf(tx, id);
       const diff = diffObjects(before, row!) as Record<string, unknown>;
-      if (deadlines) diff.deadlines = { from: beforeDeadlines.map(deadlineResponse), to: after.map(deadlineResponse) };
+      if (deadlines || row!.electionDate !== before.electionDate) diff.deadlines = { from: beforeDeadlines.map(deadlineResponse), to: after.map(deadlineResponse) };
       await audit(tx, { actor: adminActor(req), action: 'election.update', entity: 'election', entityId: id, diff, ip: req.ip });
       return toItem(row!, after);
     });
@@ -160,7 +171,11 @@ const electionAdminRoutes: FastifyPluginAsync = async (app) => {
       if (!before.sourceUrl) throw badRequest('Add the source URL where you verified these dates before publishing');
       if (before.scope === 'districts' && !before.boundaryKeys?.length) throw badRequest('Add the districts this election covers');
       const existing = await deadlinesOf(tx, id);
-      if (!existing.some((d) => d.kind === 'election_day')) {
+      const day = existing.find((d) => d.kind === 'election_day');
+      if (day && day.date !== before.electionDate) {
+        throw badRequest(`The Election Day deadline (${day.date}) is not on the election date (${before.electionDate})`);
+      }
+      if (!day) {
         await tx.insert(electionDeadlines).values({ electionId: id, kind: 'election_day', date: before.electionDate });
       }
       const [row] = await tx

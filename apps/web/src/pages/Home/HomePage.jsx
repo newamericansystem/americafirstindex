@@ -35,8 +35,6 @@ function myDistrictUrl(saved) {
   if (!saved) return '/v1/my-district';
   const q = new URLSearchParams({ state: saved.state });
   for (const level of LEVELS) if (saved.keys?.[level]) q.set(level, saved.keys[level]);
-  if (saved.zip) q.set('zip', saved.zip);
-  if (saved.precision) q.set('precision', saved.precision);
   return `/v1/my-district?${q}`;
 }
 
@@ -224,7 +222,9 @@ export default function HomePage() {
   const promptUndecided =
     !showPrompt && !locationPending && !hasLocation && !userHasLocation && !deepKey && !promptDismissed &&
     (config.loading || !sessionSettled || !savedChecked);
-  const reconfirm = (needsConfirm || user?.needsReconfirm) && flagOn;
+  // A signed-in user's stored districts can outlive a boundary reload: the API drops them and says so.
+  const userReconfirm = Boolean(user?.needsReconfirm || (source === 'user' && district?.location?.needsReconfirm));
+  const reconfirm = (needsConfirm || userReconfirm) && flagOn;
   const ready = !config.loading;
 
   return (
@@ -238,7 +238,7 @@ export default function HomePage() {
       {reconfirm && (
         <div className="hm-banner" role="status">
           District maps changed. Please confirm your location.
-          {user?.needsReconfirm && <> <Link to="/account#location">Confirm</Link></>}
+          {userReconfirm && <> <Link to="/account#location">Confirm</Link></>}
         </div>
       )}
 

@@ -22,6 +22,7 @@ on:
           - boundaries-publish-tiles
           - boundaries-publish-basemap
           - boundaries-verify
+          - run-job
         required: true
       type:
         description: Boundary type (boundaries-load only)
@@ -32,6 +33,21 @@ on:
         description: Two-letter state (boundaries-load only; blank = every state)
         type: string
         required: false
+      job:
+        description: Jobs-app function to start now (run-job only). It runs in the function app with its own settings.
+        type: choice
+        options:
+          - syncStateLegislators
+          - syncLegislatorPhotos
+          - syncMembers
+          - syncMemberBills
+          - syncMemberCommittees
+          - syncStateBills
+          - syncTrackedBills
+          - syncLda
+          - cleanupAuth
+          - heartbeat
+        default: syncStateLegislators
 
 permissions:
   id-token: write
@@ -124,7 +140,29 @@ jobs:
           done < "$RUNNER_TEMP/mirror.txt"
           echo "Fetched $n file(s) from the mirror"
 
+      # Starts a timer function now through the Functions admin API (the same as "Test/Run" in the portal), so a sync
+      # can be backfilled without waiting for its schedule. The call returns 202 at once; the run's result is in
+      # Application Insights (traces for the function name).
+      - name: Start ${{ inputs.job }} in the jobs app
+        if: inputs.task == 'run-job'
+        env:
+          JOB: ${{ inputs.job }}
+        run: |
+          set -euo pipefail
+          FUNC_APP=$(az functionapp list -g "$AZURE_RG" --query "[?starts_with(name, 'func-afi-jobs')].name | [0]" -o tsv)
+          [ -n "$FUNC_APP" ] || { echo "::error::No jobs function app in $AZURE_RG"; exit 1; }
+          KEY=$(az functionapp keys list -g "$AZURE_RG" -n "$FUNC_APP" --query masterKey -o tsv)
+          echo "::add-mask::$KEY"
+          HOST=$(az functionapp show -g "$AZURE_RG" -n "$FUNC_APP" --query defaultHostName -o tsv)
+          code=$(curl -sS -o "$RUNNER_TEMP/out.txt" -w '%{http_code}' -X POST "https://$HOST/admin/functions/$JOB" \
+            -H "x-functions-key: $KEY" -H 'content-type: application/json' -d '{"input":""}')
+          if [ "$code" != 202 ]; then
+            echo "::error::Starting $JOB on $FUNC_APP answered HTTP $code"; cat "$RUNNER_TEMP/out.txt"; exit 1
+          fi
+          echo "Started $JOB on $FUNC_APP. Follow it in Application Insights: traces | where operation_Name == '$JOB'"
+
       - name: Open Postgres firewall for this runner
+        if: inputs.task != 'run-job'
         run: |
           set -euo pipefail
           IP=$(curl -fsS https://api.ipify.org)
@@ -132,6 +170,7 @@ jobs:
             --name "$FIREWALL_RULE" --start-ip-address "$IP" --end-ip-address "$IP" -o none
 
       - name: Run ${{ inputs.task }}
+        if: inputs.task != 'run-job'
         env:
           TASK: ${{ inputs.task }}
           BOUNDARY_TYPE: ${{ inputs.type }}

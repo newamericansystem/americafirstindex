@@ -1,4 +1,9 @@
 export interface OutboundEmail {
+  /**
+   * Stable id for this send (the `email_messages` row id). ACS uses it as the operation id, so a retry after a
+   * network error is treated as the same send rather than a second email. Omitted: a fresh id per call.
+   */
+  id?: string;
   to: string;
   subject: string;
   html: string;

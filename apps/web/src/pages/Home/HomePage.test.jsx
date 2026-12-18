@@ -69,5 +69,7 @@ describe('HomePage deep links', () => {
     await waitFor(() => expect(maps.length).toBe(1));
     await waitFor(() => expect(maps[0].sources.boundaries).toBeTruthy());
     expect(fetched().some((u) => u.startsWith('/v1/my-district'))).toBe(false);
+    // With the flag off, prod shows the legacy national map: no location prompt.
+    expect(document.querySelector('.loc-prompt')).toBeNull();
   });
 });

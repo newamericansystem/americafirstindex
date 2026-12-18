@@ -65,6 +65,27 @@ describe('admin elections', () => {
     expect(actions).toEqual(expect.arrayContaining(['election.create', 'election.update', 'election.publish']));
   });
 
+  it('keeps Election Day on the election date', async () => {
+    const e = (await admin('POST', '/elections', { ...draft, sourceUrl: 'https://www.sos.state.tx.us/' })).json();
+    let cur = (await admin('POST', `/elections/${e.id}/publish`)).json();
+    // Moving the election moves its Election Day deadline.
+    cur = (await admin('PATCH', `/elections/${e.id}`, { electionDate: '2099-03-10', updatedAt: cur.updatedAt })).json();
+    expect(cur.deadlines.find((d: { kind: string }) => d.kind === 'election_day')).toMatchObject({ date: '2099-03-10' });
+    // An Election Day deadline on another date is refused.
+    const bad = await admin('PATCH', `/elections/${e.id}`, {
+      deadlines: [{ kind: 'election_day', date: '2099-03-11' }],
+      updatedAt: cur.updatedAt,
+    });
+    expect(bad.statusCode).toBe(400);
+    // A draft created with a mismatched Election Day cannot be published.
+    const off = (await admin('POST', '/elections', {
+      ...draft,
+      sourceUrl: 'https://www.sos.state.tx.us/',
+      deadlines: [{ kind: 'election_day', date: '2099-03-04' }],
+    })).json();
+    expect((await admin('POST', `/elections/${off.id}/publish`)).statusCode).toBe(400);
+  });
+
   it('validates input: real dates, unique deadline kinds, districts need keys', async () => {
     expect((await admin('POST', '/elections', { ...draft, electionDate: '2099-02-30' })).statusCode).toBe(400);
     expect((await admin('POST', '/elections', { ...draft, deadlines: [draft.deadlines[0], draft.deadlines[0]] })).statusCode).toBe(400);

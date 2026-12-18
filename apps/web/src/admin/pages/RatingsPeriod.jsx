@@ -46,7 +46,7 @@ export default function RatingsPeriod() {
     try {
       if (confirm === 'publish') {
         await adminApi(`/ratings/periods/${id}/publish`, { method: 'POST' });
-        toast('Published. Map colors update within 5 minutes.');
+        toast('Published. Grades on the site update within 5 minutes.');
         reload();
       } else {
         await adminApi(`/ratings/periods/${id}`, { method: 'DELETE' });

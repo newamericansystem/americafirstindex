@@ -198,5 +198,20 @@ describe('GET /v1/my-district (signed in)', () => {
     expect(body.location).toMatchObject({ zip: '22222', state: 'TX', precision: 'zip', districts: { cd: { key: 'TX-2' }, vtd: null } });
     expect(body.federal.house.member.name).toBe('Tex Two');
     expect(body.state.lower.legislator).toBeNull();
+    expect(body.location.needsReconfirm).toBe(false);
+  });
+
+  it('drops stored keys that no longer exist and asks the user to reconfirm, instead of a 400', async () => {
+    const [user] = await app.db
+      .insert(users)
+      .values({ email: 'moved@example.org', status: 'active', zip: '22222', state: 'TX', cdKey: 'TX-2', sldlKey: 'TX-L-999', locationPrecision: 'address' })
+      .returning();
+    const sid = await createSession(app.db, user!.id, 'test');
+    const res = await get('/v1/my-district', sid);
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.location).toMatchObject({ needsReconfirm: true, districts: { cd: { key: 'TX-2' }, sldl: null } });
+    expect(body.federal.house.member.name).toBe('Tex Two');
+    expect(body.state.lower.legislator).toBeNull();
   });
 });

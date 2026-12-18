@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { eq, sql } from 'drizzle-orm';
-import { auditLog, authTokens, consents, emailSuppressions, sessions, userEmailPrefs, users } from '@afi/db';
+import { auditLog, authTokens, consents, emailMessages, emailSuppressions, sessions, userEmailPrefs, users } from '@afi/db';
 import { cleanupAuth, reresolveUsers } from '@afi/db/accounts-maintenance';
 import { MemoryTransport } from '@afi/email';
 import { buildApp } from '../src/app.ts';
@@ -465,6 +465,20 @@ describe('POST /v1/me/email', () => {
     const done = await verify(tokenFor(next));
     expect(done.statusCode).toBe(200);
     expect(done.json().user).toMatchObject({ id, email: next });
+  });
+
+  it('deleting the account afterwards clears the log rows sent to the old address too', async () => {
+    const { sid, email } = await activeUser();
+    const next = newEmail('moved');
+    await send('POST', '/v1/me/email', { newEmail: next }, { cookie: sid });
+    expect((await verify(tokenFor(next))).statusCode).toBe(200);
+    const [after] = await app.db.select().from(users).where(eq(users.email, next));
+    expect((await app.db.select().from(emailMessages).where(eq(emailMessages.toEmail, email))).length).toBeGreaterThan(0);
+    const del = await send('DELETE', '/v1/me', { confirm: 'DELETE' }, { cookie: sid });
+    expect(del.statusCode).toBe(204);
+    expect(after).toBeDefined();
+    expect(await app.db.select().from(emailMessages).where(eq(emailMessages.toEmail, email))).toHaveLength(0);
+    expect(await app.db.select().from(emailMessages).where(eq(emailMessages.toEmail, next))).toHaveLength(0);
   });
 
   it('answers 409 when the new address belongs to another account', async () => {
