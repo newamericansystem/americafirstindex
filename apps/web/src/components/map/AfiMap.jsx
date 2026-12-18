@@ -121,16 +121,19 @@ export default function AfiMap({
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: credits }), 'bottom-right');
+    // The compact attribution starts expanded and would cover the legend on phones; start it collapsed (ⓘ opens it).
+    // Collapsing it at once, not on `load`, keeps it from jumping seconds after the page appears (layout shift).
+    const collapseAttribution = () =>
+      containerRef.current?.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
+    collapseAttribution();
+    map.once('styledata', collapseAttribution);
     map.touchZoomRotate?.disableRotation?.();
     // Sources and layers can be added once the style is in; `load` would also wait for the first full set of
     // basemap tiles, which delays the visitor's own district for seconds on a slow connection.
     const markReady = () => setReady(true);
     map.once('style.load', markReady);
     map.once('load', markReady);
-    // The compact attribution starts expanded and would cover the legend on phones; start it collapsed (ⓘ opens it).
-    map.once('load', () => {
-      containerRef.current?.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
-    });
+    map.once('load', collapseAttribution);
     map.on('error', (e) => console.warn('map error', e?.error?.message ?? e));
     map.on('zoomend', () => {
       const z = map.getZoom();

@@ -74,6 +74,11 @@ export function getSavedLocation(currentVersion) {
   return currentVersion && saved.version !== currentVersion ? null : saved;
 }
 
+/** The saved location as stored, whatever its version (none in kiosk mode): enough to lay out the page before it is re-resolved. */
+export function peekSavedLocation() {
+  return isKiosk() ? null : readRaw();
+}
+
 /**
  * Resolves the saved location against the current boundaries. Zip-level locations are re-resolved silently;
  * address and device locations can't be (we never kept the address), so the visitor is asked to confirm.
