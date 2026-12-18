@@ -116,17 +116,13 @@ jobs:
           skip_app_build: true
           skip_api_build: true
 
-      # Step 10: ACS delivery reports → the emailEvents function. Idempotent; runs last so a problem here never
-      # blocks the app deploys. Needs the Microsoft.EventGrid resource provider, which only a subscription Owner or
-      # Contributor can register (once): az provider register --namespace Microsoft.EventGrid
+      # Step 10: ACS delivery reports → the emailEvents function. Idempotent; runs after the app deploys so a failure
+      # here still fails the run without leaving the web app undeployed. Needs the Microsoft.EventGrid resource
+      # provider on the subscription (registered 2026-12-18; a new subscription needs
+      # az provider register --namespace Microsoft.EventGrid --wait by an Owner or Contributor).
       - name: Subscribe emailEvents to ACS delivery reports
         run: |
           set -euo pipefail
-          STATE=$(az provider show -n Microsoft.EventGrid --query registrationState -o tsv 2>/dev/null || echo unknown)
-          if [ "$STATE" != "Registered" ]; then
-            echo "::warning::Microsoft.EventGrid is not registered on this subscription ($STATE), so delivery reports are not subscribed. Email still sends; rows stay 'sent' instead of 'delivered'/'bounced'. A subscription Owner can run: az provider register --namespace Microsoft.EventGrid"
-            exit 0
-          fi
           ACS_ID=$(az resource list -g "$AZURE_RG" --resource-type Microsoft.Communication/CommunicationServices --query '[0].id' -o tsv)
           FUNC_ID=$(az functionapp show -g "$AZURE_RG" -n "$FUNC_APP" --query id -o tsv)
           TOPIC="evgt-acs-${{ inputs.environment }}"
