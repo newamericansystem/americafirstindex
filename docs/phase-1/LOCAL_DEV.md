@@ -85,6 +85,28 @@ To run a second checkout beside another one, give its API its own `PORT` and poi
 `API_PROXY_TARGET=http://localhost:4010 npm run dev -w @afi/web -- --port 5183` (and set `PUBLIC_WEB_ORIGIN` to
 that origin before publishing tiles, so Azurite allows its range requests).
 
+### Bills and lobbying (step 9b)
+
+The landing page's **Bills** and **Lobbying** sections load lazily from `/v1/legislation` and
+`/v1/members/:bioguideId/lobbying`, and stay hidden until there is data. Fill them with the jobs CLI (keys in
+`apps/jobs/local.settings.json`):
+
+```sh
+npm run job -w @afi/jobs -- syncMemberBills          # federal sponsored + cosponsored bills (CONGRESS_API_KEY)
+STATES=TX npm run job -w @afi/jobs -- syncStateBills # Open States bills (OPENSTATES_API_KEY; run syncStateLegislators first)
+npm run job -w @afi/jobs -- syncMemberCommittees     # FEC committees for LD-203 matching (CONGRESS_API_KEY works for OpenFEC)
+npm run job -w @afi/jobs -- syncLda                  # LDA filings + contributions, then matching (LDA_API_KEY optional)
+```
+
+`syncStateBills` and `syncLda` resume where they stopped (cursors in the `sync_cursors` table): the first runs
+load a whole session per state and two years of LDA reports, which takes several runs at the APIs' rate limits.
+Limit a local run with `OPENSTATES_MAX_REQUESTS`, `LDA_MAX_REQUESTS` or `LDA_MAX_MINUTES`; delete a row of
+`sync_cursors` to start that sync over. The LDA API moved to `https://lda.gov/api/v1/` (lda.senate.gov was
+retired on 2026-07-31); without `LDA_API_KEY` it allows 15 requests a minute.
+
+Editors add tracked bills (search, summary, our position) under **Tracked bills** and review honoree-name
+matches under **Lobbying matches** in the admin; only approved matches are shown publicly.
+
 ## Volunteer accounts (sign-up and email)
 
 Account emails (sign-up confirmation, sign-in links, email change, deletion notice) go to Mailpit locally:

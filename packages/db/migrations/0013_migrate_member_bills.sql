@@ -14,7 +14,7 @@ SELECT DISTINCT ON (mb.congress, mb.bill_type, mb.bill_number)
   mb.title, mb.introduced_date, mb.latest_action_text, mb.latest_action_date, mb.url, 'congress',
   mb.updated_at, mb.created_at, mb.updated_at
 FROM "member_bills" mb
-ORDER BY mb.congress, mb.bill_type, mb.bill_number, mb.updated_at DESC
+ORDER BY mb.congress, mb.bill_type, mb.bill_number, mb.latest_action_date DESC NULLS LAST, mb.updated_at DESC
 ON CONFLICT ("id") DO NOTHING;
 --> statement-breakpoint
 INSERT INTO "bill_sponsors" ("bill_id", "person_kind", "person_id", "role")

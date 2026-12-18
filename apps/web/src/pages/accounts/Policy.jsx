@@ -1,13 +1,9 @@
 import { useMemo } from 'react';
-import DOMPurify from 'dompurify';
-import { marked } from 'marked';
+import { renderMarkdown } from '../../lib/markdown';
 import { useConfig } from '../../lib/config';
 import Shell from './Shell';
 
-/** Markdown from the public site setting `page.<name>` (a string, or `{ markdown }`), sanitized before rendering. */
-export function renderMarkdown(md) {
-  return DOMPurify.sanitize(marked.parse(md, { async: false, gfm: true }));
-}
+export { renderMarkdown };
 
 export default function Policy({ name, title }) {
   const { settings, loading } = useConfig();

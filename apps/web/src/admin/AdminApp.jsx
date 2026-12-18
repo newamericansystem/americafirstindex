@@ -16,6 +16,9 @@ import RatingsPeriod from './pages/RatingsPeriod';
 import LocalOfficialsList from './pages/LocalOfficialsList';
 import LocalOfficialEdit from './pages/LocalOfficialEdit';
 import LocalOfficialsImport from './pages/LocalOfficialsImport';
+import TrackedBillsList from './pages/TrackedBillsList';
+import TrackedBillEdit from './pages/TrackedBillEdit';
+import LdaMatches from './pages/LdaMatches';
 import AuditLog from './pages/AuditLog';
 import Subscribers from './pages/Subscribers';
 import EventQr from './pages/EventQr';
@@ -105,6 +108,9 @@ function SignedInAdmin() {
             <Route path="local-officials/new" element={<RequireRole admin={admin} roles={editor}><LocalOfficialEdit /></RequireRole>} />
             <Route path="local-officials/import" element={<RequireRole admin={admin} roles={editor}><LocalOfficialsImport /></RequireRole>} />
             <Route path="local-officials/:id" element={<RequireRole admin={admin} roles={editor}><LocalOfficialEdit key="edit" /></RequireRole>} />
+            <Route path="tracked-bills" element={<RequireRole admin={admin} roles={editor}><TrackedBillsList /></RequireRole>} />
+            <Route path="tracked-bills/:id" element={<RequireRole admin={admin} roles={editor}><TrackedBillEdit /></RequireRole>} />
+            <Route path="lobbying" element={<RequireRole admin={admin} roles={editor}><LdaMatches /></RequireRole>} />
             <Route path="audit" element={<RequireRole admin={admin} roles={['Admin']}><AuditLog /></RequireRole>} />
             <Route path="subscribers" element={<RequireRole admin={admin} roles={['Admin']}><Subscribers /></RequireRole>} />
             <Route path="event-qr" element={<EventQr />} />

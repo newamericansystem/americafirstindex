@@ -11,8 +11,8 @@ import SiteHeader from '../../components/SiteHeader/SiteHeader';
 import CandidateCarousel from '../../components/districts/CandidateCarousel';
 import { useDistrictPanel } from '../../components/districts/useDistrictPanel';
 import { boundaryTypeOfKey } from '../../components/map/mapStyle';
+import { BillsSection, LobbyingSection } from './BillsAndLobbying';
 import {
-  BillsSection,
   LocalOfficialsSection,
   PrecinctSection,
   RepresentativeSection,
@@ -56,6 +56,19 @@ function Hero({ hero }) {
       </p>
     </section>
   );
+}
+
+/** Current members of Congress for the visitor: their House member, then their senators. */
+function congressMembers(district) {
+  return [district.federal.house.member, ...district.federal.senate.map((s) => s.member)].filter(Boolean);
+}
+
+/** Everyone whose sponsored bills the Bills section lists. */
+function representedBy(district) {
+  return [
+    ...congressMembers(district).map((m) => ({ kind: 'member', id: m.bioguideId, name: m.name })),
+    ...[...district.state.upper.legislators, ...district.state.lower.legislators].map((l) => ({ kind: 'state_legislator', id: l.id, name: l.name })),
+  ];
 }
 
 /**
@@ -307,7 +320,8 @@ export default function HomePage() {
             <PrecinctSection districts={districts} />
             <LocalOfficialsSection officials={district.local.officials} contactEmail={settings['contact.localOfficialsEmail']} />
             <UpcomingElectionsSection elections={district.elections} stateName={loc.stateName} />
-            <BillsSection />
+            <BillsSection state={loc.state} people={representedBy(district)} />
+            <LobbyingSection members={congressMembers(district)} />
           </div>
         )}
         </div>

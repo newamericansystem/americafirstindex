@@ -35,6 +35,9 @@ export default function Dashboard() {
               to={editor && data.ratings.current ? `/admin/ratings/${data.ratings.current.id}` : null}
             />
             <Stat label="Draft rating periods" value={data.ratings.drafts} to={editor ? '/admin/ratings' : null} />
+            {data.ldaSuggested != null && (
+              <Stat label="Lobbying matches to review" value={data.ldaSuggested} to={editor ? '/admin/lobbying' : null} />
+            )}
           </section>
 
           {data.recentActivity && (

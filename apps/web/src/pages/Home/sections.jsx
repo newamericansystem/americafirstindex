@@ -277,11 +277,3 @@ export function UpcomingElectionsSection({ elections, stateName }) {
     </Section>
   );
 }
-
-export function BillsSection() {
-  return (
-    <Section id="bills" title="Bills and Lobbying">
-      <p className="hm-muted">Coming soon.</p>
-    </Section>
-  );
-}
