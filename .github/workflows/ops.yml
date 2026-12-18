@@ -149,11 +149,12 @@ jobs:
           JOB: ${{ inputs.job }}
         run: |
           set -euo pipefail
-          FUNC_APP=$(az functionapp list -g "$AZURE_RG" --query "[?starts_with(name, 'func-afi-jobs')].name | [0]" -o tsv)
-          [ -n "$FUNC_APP" ] || { echo "::error::No jobs function app in $AZURE_RG"; exit 1; }
+          # `functionapp show` leaves defaultHostName empty for Flex Consumption apps; `list` fills it in.
+          read -r FUNC_APP HOST < <(az functionapp list -g "$AZURE_RG" \
+            --query "[?starts_with(name, 'func-afi-jobs')] | [0].join(' ', [name, defaultHostName])" -o tsv)
+          [ -n "${FUNC_APP:-}" ] && [ -n "${HOST:-}" ] || { echo "::error::No jobs function app (or host name) in $AZURE_RG"; exit 1; }
           KEY=$(az functionapp keys list -g "$AZURE_RG" -n "$FUNC_APP" --query masterKey -o tsv)
           echo "::add-mask::$KEY"
-          HOST=$(az functionapp show -g "$AZURE_RG" -n "$FUNC_APP" --query defaultHostName -o tsv)
           code=$(curl -sS -o "$RUNNER_TEMP/out.txt" -w '%{http_code}' -X POST "https://$HOST/admin/functions/$JOB" \
             -H "x-functions-key: $KEY" -H 'content-type: application/json' -d '{"input":""}')
           if [ "$code" != 202 ]; then
