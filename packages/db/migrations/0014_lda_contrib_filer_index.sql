@@ -1,0 +1,1 @@
+CREATE INDEX "lda_contrib_filer_period_idx" ON "lda_contributions" USING btree ("registrant_id","lobbyist_id","year","period");

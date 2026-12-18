@@ -90,6 +90,8 @@ export const ldaContributions = pgTable(
     uniqueIndex('lda_contrib_filing_item_uq').on(t.filingUuid, t.itemIndex),
     index('lda_contrib_member_idx').on(t.bioguideId, t.matchStatus, t.date),
     index('lda_contrib_status_idx').on(t.matchStatus, t.date),
+    // Finding earlier versions of a report to supersede (one lookup per stored report).
+    index('lda_contrib_filer_period_idx').on(t.registrantId, t.lobbyistId, t.year, t.period),
   ],
 );
 
