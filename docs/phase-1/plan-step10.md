@@ -10,7 +10,8 @@
 ## Prerequisites
 
 - Step 9b complete.
-- Prod ACS sending-limit increase requested (step 2) — check status with the human.
+- Prod ACS sending-limit increase requested (step 2) — check status with the human. Decision 2026-12-18: leave the
+  conservative queue settings as they are (see `docs/runbooks/email-deliverability.md`, Sending limits).
 - **HUMAN**: provide `<ORG_POSTAL_ADDRESS>` for email footers.
 
 ## Part A — Schema (`packages/db`)
@@ -132,8 +133,10 @@ Details:
   resource and a subscription filtered to `Microsoft.Communication.EmailDeliveryReportReceived` targeting the `emailEvents`
   function (`az eventgrid system-topic create` / `az eventgrid system-topic event-subscription create --endpoint-type azurefunction`).
   Verify in dev that the report's `messageId` equals the id returned by `beginSend()`; if not, store whichever id the reports use.
-- ACS does not report spam complaints. **HUMAN**: register the sending domain with Google Postmaster Tools and Microsoft SNDS to monitor reputation.
-- DMARC: as of 2026-12-17 `americafirstindex.us` has no `_dmarc` record (see `values.md`, Deferred items). **HUMAN**: if it
+- ACS does not report spam complaints. **HUMAN**: register `mail.americafirstindex.us` with Google Postmaster Tools (steps in `docs/runbooks/email-deliverability.md`). Microsoft SNDS turned out not to apply: it registers IP addresses you own, and ACS sends from Microsoft's shared pools.
+- DMARC (update 2026-12-18): the root `_dmarc` record is present again (`p=quarantine`, reports to GoDaddy's collector); see
+  `docs/runbooks/email-deliverability.md` for the prod "Show original" check and moving `rua` to a monitored mailbox.
+  Original note: as of 2026-12-17 `americafirstindex.us` has no `_dmarc` record (see `values.md`, Deferred items). **HUMAN**: if it
   was not restored before step 8's sign-up went live in prod, add it now with a monitored `rua` mailbox; tighten `p=none` to `quarantine`
   after a month of clean reports.
 - Local dev: run Functions with `func start` (Azure Functions Core Tools) against Azurite; Mailpit receives mail.
@@ -208,10 +211,15 @@ Routes (Mailer or Admin): `GET /v1/admin/email/messages?status=&category=&campai
       (freeze time at several UTC hours); deadline/boundary matching for special elections; `.ics` validity (parse with `ical.js` in tests).
 - [x] Local: create a TEST election with a registration deadline 3 days out, set `sendHourLocal` to the current local hour, run the
       scheduler via the jobs CLI, see the email in Mailpit, click one-click unsubscribe (simulate with `curl -X POST`), re-run: no new email.
-- [ ] Dev: same flow with ACS; confirm delivery events update rows to `delivered`; send to a deliberately invalid address
-      at a real domain and confirm `bounced` + suppression.
+- [x] Dev: same flow with ACS; confirm delivery events update rows to `delivered`; send to a deliberately invalid address
+      at a real domain and confirm `bounced` + suppression. (2026-12-18: one TEST reminder `delivered` within a minute; a made-up
+      gmail.com mailbox `bounced` with Gmail's 550 5.1.1 reason and a `hard_bounce` suppression; report `messageId` equals the
+      `beginSend` operation id. Test rows removed afterwards.)
 - [ ] Gmail "Show original" for a dev reminder shows SPF/DKIM/DMARC pass and the unsubscribe link in the Gmail header UI.
-- [ ] `dig TXT _dmarc.americafirstindex.us` returns a DMARC record, and a prod email's headers show `dmarc=pass header.from=mail.americafirstindex.us`.
+      **HUMAN**: dev sends from the Azure-managed `azurecomm.net` domain, so only SPF/DKIM apply there; the 2026-12-18 test
+      reminder went to the human's inbox, so open it → **Show original**. The prod check is the next item.
+- [ ] `dig TXT _dmarc.americafirstindex.us` returns a DMARC record (done 2026-12-18), and a prod email's headers show
+      `dmarc=pass header.from=mail.americafirstindex.us`: **HUMAN**, `docs/runbooks/email-deliverability.md` step 1.
 
 ## Acceptance criteria
 
