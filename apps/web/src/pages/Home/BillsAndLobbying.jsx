@@ -67,7 +67,7 @@ function BillLine({ bill }) {
 }
 
 function TrackedList({ items }) {
-  if (!items.length) return <p className="hm-muted">We aren&rsquo;t tracking any bills for your area right now.</p>;
+  if (!items.length) return <p className="hm-muted">Bills we&rsquo;re tracking for your area, with our positions, are coming soon.</p>;
   return (
     <ul className="hm-billlist">
       {items.map((t) => (

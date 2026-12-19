@@ -159,6 +159,8 @@ Lazy-load the map chunk so the rest of the page renders first.
 - **Basemap**: source `pmtiles://<map.basemap.url>`, glyphs and sprite from `map.basemap`, layers from
   `@protomaps/basemaps` in its grayscale (or light) flavor with English labels — check the package README for the
   current API. Attribution control shows `map.basemap.attribution` and `map.tiles.attribution`.
+  *Deviation (confirmed by the human 2026-12-18):* the map uses Protomaps' **dark** flavor, not grayscale or light.
+  Dark is intended; keep it.
 - **Personal mode** (the visitor has a location):
   - Fetch the visitor's own boundaries from `GET /v1/boundaries/:type/:key?v=<version>` (state, cd, sldu, sldl, vtd)
     as GeoJSON sources. Do **not** add the boundary tiles source yet, so only these shapes are downloaded.

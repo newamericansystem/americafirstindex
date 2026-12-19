@@ -316,7 +316,7 @@ export default function HomePage() {
           <div className="hm-sections">
             <RepresentativeSection house={district.federal.house} districtName={districts.cd?.name} />
             <SenatorsSection senate={district.federal.senate} senateEndorsements={district.federal.senateEndorsements} stateName={loc.stateName} />
-            <StateLegislatorsSection state={district.state} districts={districts} unicameral={UNICAMERAL_STATES.includes(loc.state)} />
+            <StateLegislatorsSection state={district.state} districts={districts} unicameral={UNICAMERAL_STATES.includes(loc.state)} stateCode={loc.state} />
             <PrecinctSection districts={districts} />
             <LocalOfficialsSection officials={district.local.officials} contactEmail={settings['contact.localOfficialsEmail']} />
             <UpcomingElectionsSection elections={district.elections} stateName={loc.stateName} />
