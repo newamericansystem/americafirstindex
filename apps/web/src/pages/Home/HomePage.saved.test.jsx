@@ -72,4 +72,54 @@ describe('HomePage with a saved location', () => {
     renderHome();
     expect(await screen.findByText(/Where We/)).toBeTruthy();
   });
+
+  it('shows every House and State House district a split zip covers, with a note to add an address', async () => {
+    const member = (id, name) => ({ bioguideId: id, name, party: 'Republican', imageUrl: null, phone: null, officialUrl: null });
+    const legislator = (id, name) => ({ id, name, party: null, imageUrl: null, phone: null, websiteUrl: null, email: null, districtPhone: null });
+    const body = (cd, sldl, rep, lower) => ({
+      ...district,
+      location: {
+        ...district.location,
+        districts: {
+          ...district.location.districts,
+          cd: cd && { key: cd, name: `District ${cd}` },
+          sldl: sldl && { key: sldl, name: `State House ${sldl}` },
+        },
+      },
+      federal: { ...district.federal, house: { distKey: cd, member: rep, rating: null, endorsement: null } },
+      state: { ...district.state, lower: { legislator: null, legislators: lower ? [lower] : [] } },
+    });
+    fetchMock.mockImplementation(async (url) => {
+      const u = String(url);
+      if (u === '/v1/config') return json({ featureFlags: { myDistrict: true }, settings: { 'boundaries.version': 'v1' } });
+      if (u === '/v1/endorsements') return json([]);
+      if (u.startsWith('/v1/my-district?')) {
+        const q = new URLSearchParams(u.split('?')[1]);
+        if (q.get('cd') === 'TX-10') return json(body('TX-10', 'TX-L-49', member('M1', 'Rep Ten'), legislator('l49', 'Rep Forty-Nine')));
+        if (q.get('cd') === 'TX-37') return json(body('TX-37', null, member('D1', 'Rep Thirty-Seven'), null));
+        if (q.get('sldl') === 'TX-L-51') return json(body(null, 'TX-L-51', null, legislator('l51', 'Rep Fifty-One')));
+      }
+      return json({ error: { code: 'not_found' } }, 404);
+    });
+    localStorage.setItem(
+      'afi.location.v1',
+      JSON.stringify({
+        zip: '78701',
+        state: 'TX',
+        keys: { cd: null, sldl: null, county: 'TX-C-48453' },
+        names: { county: 'Travis County' },
+        alternates: { cd: [{ key: 'TX-10' }, { key: 'TX-37' }], sldu: [], sldl: [{ key: 'TX-L-49' }, { key: 'TX-L-51' }] },
+        precision: 'zip',
+        version: 'v1',
+      }),
+    );
+    renderHome();
+    expect(await screen.findByText('Your U.S. Representatives', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText('Rep Ten')).toBeTruthy();
+    expect(screen.getByText('Rep Thirty-Seven')).toBeTruthy();
+    expect(screen.getByText('Rep Forty-Nine')).toBeTruthy();
+    expect(screen.getByText('Rep Fifty-One')).toBeTruthy();
+    expect(screen.getByText(/all the districts that include ZIP code 78701/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'enter your street address' })).toBeTruthy();
+  });
 });

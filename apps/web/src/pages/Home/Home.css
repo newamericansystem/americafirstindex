@@ -55,7 +55,7 @@
 .hm-place{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;padding-top:1.25rem;padding-bottom:1rem}
 .hm-place p{margin:0;color:var(--gold-white);font-size:1.15rem}
 .hm-place-name{font-family:'Playfair Display',serif;font-weight:900;font-size:1.5rem;margin-right:.75rem}
-.hm-place .loc-link{background:none;border:0;padding:0;cursor:pointer;color:var(--gold);text-decoration:underline;font:inherit;font-size:1rem}
+.hm-place .loc-link{background:none;border:0;padding:0;margin:0;cursor:pointer;color:var(--gold);text-decoration:underline;font:inherit;font-size:1rem}
 .hm-join{
   display:inline-flex;align-items:center;min-height:44px;padding:.5rem 1.1rem;border-radius:6px;
   background:var(--gold);color:var(--bg);font-weight:700;text-decoration:none;font-size:1rem;
@@ -88,6 +88,9 @@
 .hm-muted{color:var(--text-soft);font-size:1rem;line-height:1.5}
 .hm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem}
 .hm-pair{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
+.hm-seats{display:flex;flex-direction:column;gap:1rem}
+.hm-zip-note{margin:0;padding:1rem 1.25rem;border:1px solid var(--gold-rule);border-radius:6px;color:var(--text-soft);font-size:1rem;line-height:1.5}
+.hm-zip-note .loc-link{margin:0;font-size:inherit;vertical-align:baseline}
 .hm-card{background:var(--bg-card);border:1px solid var(--gold-rule);border-radius:8px;padding:1.25rem;color:var(--gold-white)}
 .hm-card p{font-size:1rem}
 .hm-card-head{display:flex;gap:1rem;align-items:flex-start;margin-bottom:.75rem}
