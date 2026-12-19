@@ -50,14 +50,17 @@ function AddressForm({ zip, busy, onSubmit, autoFocus }) {
 /**
  * Asks for a zip (and optionally an address or device location) and resolves the visitor's districts.
  * `onResolved(location)` receives the saved shape from `lib/location.js`, also for a location restored on load.
+ * `splitPicker` (default true) asks which House district is theirs when a zip spans several; without it the zip's
+ * districts are all kept and the page shows each. `startWithAddress` opens the street address form first, with
+ * `initialZip` filled in.
  */
-export default function LocationPrompt({ version, onResolved }) {
+export default function LocationPrompt({ version, onResolved, splitPicker = true, startWithAddress = false, initialZip }) {
   const [location, setLocation] = useState(null);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
-  const [showAddress, setShowAddress] = useState(false);
+  const [showAddress, setShowAddress] = useState(startWithAddress);
   const [pendingDevice, setPendingDevice] = useState(null);
   const deviceAllowed = !hasSourceParam() && !isKiosk();
 
@@ -68,9 +71,11 @@ export default function LocationPrompt({ version, onResolved }) {
       if (saved) {
         setLocation(saved);
         onResolved?.(saved);
-        // A split zip's district choices aren't stored; fetch them again (the response is cached).
+        // A split zip: fetch its districts again (the response is cached). The picker needs them; without the picker,
+        // saving them again also upgrades a location saved before all of a zip's districts were kept.
         if (saved.precision === 'zip' && !saved.keys.cd) {
-          api(`/v1/lookup/zip/${saved.zip}`).then((r) => active && setResult(r), () => {});
+          const keep = splitPicker ? setResult : accept;
+          api(`/v1/lookup/zip/${saved.zip}`).then((r) => active && keep(r), () => {});
         }
       } else if (needsConfirm) {
         setNotice('District maps were updated. Please confirm your location.');
@@ -150,7 +155,7 @@ export default function LocationPrompt({ version, onResolved }) {
       return (
         <section className="loc-prompt">
           {notice && <p className="loc-notice">{notice}</p>}
-          <AddressForm busy={busy} onSubmit={submitAddress} autoFocus />
+          <AddressForm zip={initialZip} busy={busy} onSubmit={submitAddress} autoFocus />
           <button type="button" className="loc-link" onClick={() => setShowAddress(false)}>
             Just use my zip code
           </button>
@@ -198,7 +203,7 @@ export default function LocationPrompt({ version, onResolved }) {
   }
 
   const candidates = result?.candidates?.cd ?? [];
-  const unresolved = !location.keys.cd && candidates.length > 0;
+  const unresolved = splitPicker && !location.keys.cd && candidates.length > 0;
   const stateName = STATE_NAMES[location.state] ?? location.state;
   return (
     <section className="loc-prompt">

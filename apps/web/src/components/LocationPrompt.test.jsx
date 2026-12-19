@@ -159,6 +159,42 @@ describe('LocationPrompt', () => {
     expect(onResolved).toHaveBeenLastCalledWith(expect.objectContaining({ keys: expect.objectContaining({ cd: 'TX-37' }) }));
   });
 
+  it('without the picker keeps every district a split zip covers', async () => {
+    const split = lookupResult({
+      zip: '78704',
+      districts: { ...lookupResult().districts, cd: null },
+      candidates: {
+        cd: [
+          { key: 'TX-37', name: "Texas's 37th Congressional District", share: 0.6 },
+          { key: 'TX-35', name: "Texas's 35th Congressional District", share: 0.4 },
+        ],
+        sldu: [],
+        sldl: [{ key: 'TX-L-49', name: 'State House District 49', share: 0.9 }, { key: 'TX-L-51', name: 'State House District 51', share: 0.1 }],
+      },
+      needsAddress: true,
+    });
+    fetchMock.mockResolvedValueOnce(json(split));
+    const user = userEvent.setup();
+    const onResolved = vi.fn();
+    render(<LocationPrompt version={VERSION} onResolved={onResolved} splitPicker={false} />);
+    await enterZip(user, '78704');
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    expect(screen.queryByText(/split between House districts/)).toBeNull();
+    expect(saved().alternates).toEqual({
+      cd: [
+        { key: 'TX-37', name: "Texas's 37th Congressional District", share: 0.6 },
+        { key: 'TX-35', name: "Texas's 35th Congressional District", share: 0.4 },
+      ],
+      sldu: [],
+      sldl: [
+        { key: 'TX-L-49', name: 'State House District 49', share: 0.9 },
+        { key: 'TX-L-51', name: 'State House District 51', share: 0.1 },
+      ],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('writes nothing to localStorage in kiosk mode and hides device location', async () => {
     initKioskMode('?kiosk=1');
     fetchMock.mockResolvedValueOnce(json(lookupResult()));

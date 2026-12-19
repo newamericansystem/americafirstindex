@@ -53,14 +53,20 @@
   .afi-map-btn{font-size:.8rem;min-height:40px;padding:.45rem .8rem}
   .afi-map-top{top:.5rem;left:.5rem;right:3.25rem;gap:.4rem}
   .afi-map-legend,.afi-map-layers{max-width:none;padding:.35rem;gap:.25rem}
-  .afi-map-legend{left:.5rem;right:2.5rem;bottom:.5rem}
+  /* Even margins on both sides; the attribution button moves up under the zoom buttons to make room. */
+  .afi-map-legend{left:.5rem;right:.5rem;bottom:.5rem}
+  .afi-map .maplibregl-ctrl-bottom-right{top:calc(.5rem + 90px);bottom:auto}
   .afi-legend-items,.afi-map-layers{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .afi-map-layers{align-self:stretch}
   .afi-legend-items::-webkit-scrollbar,.afi-map-layers::-webkit-scrollbar{display:none}
+  /* Safari sized these chips narrower than their text (the label spilled past the border): size each to its content. */
   .afi-legend-item,.afi-layer-btn{
-    flex:0 0 auto;min-height:40px;padding:.3rem .55rem;gap:.4rem;white-space:nowrap;font-size:.85rem;
+    flex:0 0 auto;width:max-content;min-width:max-content;box-sizing:border-box;
+    -webkit-appearance:none;appearance:none;justify-content:center;
+    min-height:40px;padding:.3rem .55rem;gap:.4rem;white-space:nowrap;font-size:.85rem;line-height:1.2;
     border-color:var(--gold-rule);
   }
+  .afi-legend-text{display:block;white-space:nowrap}
   .afi-legend-item.active{border-color:var(--gold)}
   .afi-swatch{flex-basis:18px}
   .afi-legend-long,.afi-legend-item small{display:none}

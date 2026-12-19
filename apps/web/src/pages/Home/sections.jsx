@@ -126,10 +126,9 @@ function EndorsedCard({ e }) {
   );
 }
 
-export function RepresentativeSection({ house, districtName }) {
+function HouseSeat({ house, districtName }) {
   const m = house.member;
   return (
-    <Section id="rep" title="Your U.S. Representative">
       <div className={house.endorsement ? 'hm-pair' : undefined}>
         {m ? (
           <Person
@@ -151,6 +150,19 @@ export function RepresentativeSection({ house, districtName }) {
             <EndorsedCard e={house.endorsement} />
           </div>
         )}
+      </div>
+  );
+}
+
+/** `seats`: `[{ house, districtName }]`, more than one when a zip spans several House districts. */
+export function RepresentativeSection({ seats }) {
+  return (
+    <Section id="rep" title={seats.length > 1 ? 'Your U.S. Representatives' : 'Your U.S. Representative'}>
+      {seats.length > 1 && <p className="hm-muted">Your zip code includes parts of {seats.length} House districts.</p>}
+      <div className="hm-seats">
+        {seats.map((s, i) => (
+          <HouseSeat key={s.house.distKey ?? i} house={s.house} districtName={s.districtName} />
+        ))}
       </div>
     </Section>
   );
@@ -193,13 +205,24 @@ function Legislator({ chamber, title, district, missingText }) {
   ));
 }
 
-export function StateLegislatorsSection({ state, districts, unicameral, stateCode }) {
-  const needAddress = 'Add your street address above to see this district.';
+/**
+ * `upperSeats` / `lowerSeats`: `[{ chamber, district }]`, more than one when a zip spans several districts of a
+ * chamber. Without them, the one district in `state` and `districts` is shown.
+ */
+export function StateLegislatorsSection({ state, districts, unicameral, stateCode, upperSeats, lowerSeats }) {
+  const needAddress = 'Add your street address to see this district.';
+  const upper = upperSeats ?? [{ chamber: state.upper, district: districts.sldu }];
+  const lower = lowerSeats ?? [{ chamber: state.lower, district: districts.sldl }];
   return (
     <Section id="state" title="Your State Legislators">
       <div className="hm-grid">
-        <Legislator chamber={state.upper} title="State Senator" district={districts.sldu} missingText={needAddress} />
-        {!unicameral && <Legislator chamber={state.lower} title="State Representative" district={districts.sldl} missingText={needAddress} />}
+        {upper.map((s, i) => (
+          <Legislator key={s.district?.key ?? `u${i}`} chamber={s.chamber} title="State Senator" district={s.district} missingText={needAddress} />
+        ))}
+        {!unicameral &&
+          lower.map((s, i) => (
+            <Legislator key={s.district?.key ?? `l${i}`} chamber={s.chamber} title="State Representative" district={s.district} missingText={needAddress} />
+          ))}
       </div>
       {stateCode === 'NH' && districts.sldl && (
         <p className="hm-muted hm-nh-floterial">
@@ -233,7 +256,7 @@ export function PrecinctSection({ districts }) {
         </div>
       ) : (
         <p className="hm-muted">
-          {districts.county ? `${districts.county.name}. ` : ''}Add your street address above to see your precinct.
+          {districts.county ? `${districts.county.name}. ` : ''}Add your street address to see your precinct.
         </p>
       )}
     </Section>

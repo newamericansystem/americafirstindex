@@ -35,11 +35,17 @@ export function toSavedLocation(result) {
     keys[level] = result.districts?.[level]?.key ?? null;
     names[level] = result.districts?.[level]?.name ?? null;
   }
+  // A zip that spans several districts of one kind lists them all (largest share first), so the page can show each.
+  const alternates = {};
+  for (const level of ['cd', 'sldu', 'sldl']) {
+    alternates[level] = (result.candidates?.[level] ?? []).map((c) => ({ key: c.key, name: c.name ?? null, share: c.share ?? null }));
+  }
   return {
     zip: result.zip,
     state: result.state,
     keys,
     names,
+    alternates,
     precision: result.precision,
     version: result.version,
     locationToken: result.locationToken,
@@ -61,6 +67,26 @@ export function saveLocation(result) {
   const saved = toSavedLocation(result);
   if (!isKiosk()) storage('local')?.setItem(STORAGE_KEY, JSON.stringify(saved));
   return saved;
+}
+
+/** True when a saved location names a House district, or (a split zip) every House district it covers. */
+export function hasDistricts(saved) {
+  return Boolean(saved?.keys?.cd || saved?.alternates?.cd?.length);
+}
+
+/**
+ * A zip-level location's keys with each split level filled by its largest district, plus the other districts it
+ * covers, `[{ level, key }]`. Address-level locations have no others.
+ */
+export function primaryAndOthers(saved) {
+  const keys = { ...saved.keys };
+  const others = [];
+  for (const level of ['cd', 'sldu', 'sldl']) {
+    const alts = saved.alternates?.[level] ?? [];
+    if (!keys[level] && alts.length) keys[level] = alts[0].key;
+    for (const a of alts) if (a.key !== keys[level]) others.push({ level, key: a.key });
+  }
+  return { keys, others };
 }
 
 export function clearLocation() {

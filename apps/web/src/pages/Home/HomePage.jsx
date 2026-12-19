@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { UNICAMERAL_STATES } from '@afi/shared';
 import { api } from '../../lib/api';
 import { useConfig } from '../../lib/config';
-import { clearLocation, peekSavedLocation, refreshSavedLocation } from '../../lib/location';
+import { clearLocation, hasDistricts, peekSavedLocation, primaryAndOthers, refreshSavedLocation } from '../../lib/location';
 import { useSession } from '../../lib/session';
 import { loadEndorsements } from '../../data/endorsements';
 import LocationPrompt from '../../components/LocationPrompt';
@@ -33,10 +33,39 @@ const LEVELS = ['cd', 'sldu', 'sldl', 'county', 'vtd'];
 /** `/v1/my-district` for a saved (anonymous) location. Signed-in visitors send no keys: the API uses theirs. */
 function myDistrictUrl(saved) {
   if (!saved) return '/v1/my-district';
+  const { keys } = primaryAndOthers(saved);
   const q = new URLSearchParams({ state: saved.state });
-  for (const level of LEVELS) if (saved.keys?.[level]) q.set(level, saved.keys[level]);
+  for (const level of LEVELS) if (keys[level]) q.set(level, keys[level]);
   return `/v1/my-district?${q}`;
 }
+
+/** The other districts a split zip covers, each as its own `/v1/my-district` request: `[{ level, key, url }]`. */
+function otherDistrictUrls(saved) {
+  if (!saved) return [];
+  return primaryAndOthers(saved).others.map(({ level, key }) => ({
+    level,
+    key,
+    url: `/v1/my-district?${new URLSearchParams({ state: saved.state, [level]: key })}`,
+  }));
+}
+
+/** Every House seat to show: the primary district's, then any others a split zip covers. */
+function houseSeats(district, others) {
+  const seats = [{ house: district.federal.house, districtName: district.location.districts.cd?.name }];
+  for (const o of others) if (o.level === 'cd') seats.push({ house: o.body.federal.house, districtName: o.body.location.districts.cd?.name });
+  return seats;
+}
+
+/** Every state legislative district to show for one chamber (`sldu` upper, `sldl` lower). */
+function chamberSeats(district, others, level) {
+  const side = level === 'sldu' ? 'upper' : 'lower';
+  const seats = [{ chamber: district.state[side], district: district.location.districts[level] }];
+  for (const o of others) if (o.level === level) seats.push({ chamber: o.body.state[side], district: o.body.location.districts[level] });
+  return seats;
+}
+
+/** A district code that never wraps at its hyphen ("TX-37"), via a word joiner after it. */
+const noBreak = (key) => key.replace(/-/g, '-\u2060');
 
 function Hero({ hero }) {
   const h = hero && typeof hero === 'object' ? hero : {};
@@ -57,15 +86,19 @@ function Hero({ hero }) {
 }
 
 /** Current members of Congress for the visitor: their House member, then their senators. */
-function congressMembers(district) {
-  return [district.federal.house.member, ...district.federal.senate.map((s) => s.member)].filter(Boolean);
+function congressMembers(district, others = []) {
+  return [
+    ...houseSeats(district, others).map((s) => s.house.member),
+    ...district.federal.senate.map((s) => s.member),
+  ].filter(Boolean);
 }
 
 /** Everyone whose sponsored bills the Bills section lists. */
-function representedBy(district) {
+function representedBy(district, others = []) {
+  const legislators = [...chamberSeats(district, others, 'sldu'), ...chamberSeats(district, others, 'sldl')].flatMap((s) => s.chamber.legislators);
   return [
-    ...congressMembers(district).map((m) => ({ kind: 'member', id: m.bioguideId, name: m.name })),
-    ...[...district.state.upper.legislators, ...district.state.lower.legislators].map((l) => ({ kind: 'state_legislator', id: l.id, name: l.name })),
+    ...congressMembers(district, others).map((m) => ({ kind: 'member', id: m.bioguideId, name: m.name })),
+    ...legislators.map((l) => ({ kind: 'state_legislator', id: l.id, name: l.name })),
   ];
 }
 
@@ -89,6 +122,9 @@ export default function HomePage() {
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [district, setDistrict] = useState(null);
+  const [others, setOthers] = useState([]);
+  const [startWithAddress, setStartWithAddress] = useState(false);
+  const [lastZip, setLastZip] = useState(null);
   const [mode, setMode] = useState(deepType ? 'explore' : 'personal');
   const [focus, setFocus] = useState(deepType ? { type: deepType, key: deepKey, seq: 0 } : null);
   const [endorsed, setEndorsed] = useState([]);
@@ -112,7 +148,7 @@ export default function HomePage() {
     let active = true;
     refreshSavedLocation(version).then(({ location, needsConfirm: confirm }) => {
       if (!active) return;
-      setSaved(location?.keys?.cd ? location : null);
+      setSaved(hasDistricts(location) ? location : null);
       setNeedsConfirm(confirm);
       setSavedChecked(true);
     });
@@ -124,16 +160,22 @@ export default function HomePage() {
   // Everything that represents the visitor.
   const source = userHasLocation ? 'user' : saved ? 'saved' : null;
   const requestUrl = flagOn && source ? myDistrictUrl(source === 'saved' ? saved : null) : null;
+  const otherUrls = source === 'saved' && flagOn ? otherDistrictUrls(saved) : [];
+  const othersKey = otherUrls.map((o) => o.url).join(' ');
   useEffect(() => {
     if (!requestUrl) {
       setDistrict(null);
+      setOthers([]);
       return;
     }
     let active = true;
-    api(requestUrl).then(
-      (body) => {
+    // The other districts of a split zip; one that fails to load is left out.
+    const loadOthers = Promise.all(otherUrls.map((o) => api(o.url).then((body) => ({ ...o, body }), () => null)));
+    Promise.all([api(requestUrl), loadOthers]).then(
+      ([body, more]) => {
         if (!active) return;
         setDistrict(body);
+        setOthers(more.filter(Boolean));
         setSettledUrl(requestUrl);
       },
       (err) => {
@@ -150,14 +192,14 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [requestUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [requestUrl, othersKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasLocation = Boolean(district);
   // Still finding out whether this visitor has a location we can show.
   const locationPending =
     !hasLocation &&
     !deepKey &&
-    (userHasLocation || Boolean(peek?.keys?.cd)) &&
+    (userHasLocation || hasDistricts(peek)) &&
     (config.loading || !sessionSettled || (flagOn && (!savedChecked || (requestUrl != null && settledUrl !== requestUrl))));
   const effectiveMode = hasLocation ? mode : locationPending ? 'personal' : 'explore';
 
@@ -190,10 +232,13 @@ export default function HomePage() {
     panels.openCard(card);
   }
 
-  function changeLocation() {
+  function changeLocation({ address = false } = {}) {
+    setLastZip(address ? (saved?.zip ?? null) : null);
     clearLocation();
+    setStartWithAddress(address);
     setSaved(null);
     setDistrict(null);
+    setOthers([]);
     setNeedsConfirm(false);
     setPromptDismissed(false);
     setMode('personal');
@@ -212,11 +257,15 @@ export default function HomePage() {
         : null,
     [loc, version],
   );
+  const houseKeys = district ? houseSeats(district, others).map((s) => s.house.distKey).filter(Boolean) : [];
+  const peekCds = peek ? (peek.keys?.cd ? [peek.keys.cd] : (peek.alternates?.cd ?? []).map((a) => a.key)) : [];
   const place = loc
-    ? [districts.county?.name, districts.cd?.key ?? loc.stateName].filter(Boolean).join(' · ')
+    ? [districts.county?.name, houseKeys.length ? houseKeys.map(noBreak).join(', ') : loc.stateName].filter(Boolean).join(' · ')
     : peek
-      ? [peek.names?.county, peek.keys?.cd].filter(Boolean).join(' · ')
+      ? [peek.names?.county, peekCds.join(', ')].filter(Boolean).join(' · ')
       : null;
+  // A zip-only location shows every district the zip touches; an address narrows it to the visitor's own.
+  const zipOnly = source === 'saved' && saved?.precision === 'zip';
   const showPrompt = flagOn && savedChecked && !locationPending && !hasLocation && !userHasLocation && !deepKey && !promptDismissed;
   // Until we know whether the prompt shows, hold its place (phones put it below the map), so it doesn't push the page.
   const promptUndecided =
@@ -225,6 +274,11 @@ export default function HomePage() {
   // A signed-in user's stored districts can outlive a boundary reload: the API drops them and says so.
   const userReconfirm = Boolean(user?.needsReconfirm || (source === 'user' && district?.location?.needsReconfirm));
   const reconfirm = (needsConfirm || userReconfirm) && flagOn;
+  // "Enter your street address" at the bottom of the page: bring the address form into view.
+  const promptRef = useRef(null);
+  useEffect(() => {
+    if (showPrompt && startWithAddress) promptRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }, [showPrompt, startWithAddress]);
   const ready = !config.loading;
 
   return (
@@ -249,7 +303,7 @@ export default function HomePage() {
             {user ? (
               <Link className="loc-link" to="/account#location">Change location</Link>
             ) : (
-              <button type="button" className="loc-link" onClick={changeLocation}>Change location</button>
+              <button type="button" className="loc-link" onClick={() => changeLocation()}>Change location</button>
             )}
           </p>
           {(signup || config.loading) && !user && (
@@ -286,13 +340,16 @@ export default function HomePage() {
         </div>
         {promptUndecided && <div className="hm-prompt hm-prompt-pending" aria-hidden="true" />}
         {showPrompt && (
-          <div className="hm-prompt">
+          <div className="hm-prompt" ref={promptRef}>
             <button type="button" className="hm-prompt-close" aria-label="Dismiss" onClick={() => setPromptDismissed(true)}>&times;</button>
             <p className="hm-prompt-title">See who represents you</p>
             <LocationPrompt
               version={version}
+              splitPicker={false}
+              startWithAddress={startWithAddress}
+              initialZip={lastZip ?? undefined}
               onResolved={(l) => {
-                if (l.keys?.cd) {
+                if (hasDistricts(l)) {
                   setSaved(l);
                   setNeedsConfirm(false);
                   setMode('personal');
@@ -314,14 +371,31 @@ export default function HomePage() {
         {locationPending && <div className="hm-sections hm-sections-pending" aria-busy="true" />}
         {hasLocation && (
           <div className="hm-sections">
-            <RepresentativeSection house={district.federal.house} districtName={districts.cd?.name} />
+            <RepresentativeSection seats={houseSeats(district, others)} />
             <SenatorsSection senate={district.federal.senate} senateEndorsements={district.federal.senateEndorsements} stateName={loc.stateName} />
-            <StateLegislatorsSection state={district.state} districts={districts} unicameral={UNICAMERAL_STATES.includes(loc.state)} stateCode={loc.state} />
+            <StateLegislatorsSection
+              state={district.state}
+              districts={districts}
+              upperSeats={chamberSeats(district, others, 'sldu')}
+              lowerSeats={chamberSeats(district, others, 'sldl')}
+              unicameral={UNICAMERAL_STATES.includes(loc.state)}
+              stateCode={loc.state}
+            />
             <PrecinctSection districts={districts} />
             <LocalOfficialsSection officials={district.local.officials} contactEmail={settings['contact.localOfficialsEmail']} />
             <UpcomingElectionsSection elections={district.elections} stateName={loc.stateName} />
-            <BillsSection state={loc.state} people={representedBy(district)} />
-            <LobbyingSection members={congressMembers(district)} />
+            <BillsSection state={loc.state} people={representedBy(district, others)} />
+            <LobbyingSection members={congressMembers(district, others)} />
+            {zipOnly && (
+              <p className="hm-zip-note">
+                These are all the districts that include ZIP code {saved.zip}, so some may not be yours. For more accurate
+                results,{' '}
+                <button type="button" className="loc-link" onClick={() => changeLocation({ address: true })}>
+                  enter your street address
+                </button>
+                .
+              </p>
+            )}
           </div>
         )}
         </div>
