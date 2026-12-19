@@ -37,10 +37,19 @@ describe('GET /v1/config', () => {
   it('returns seeded feature flags', async () => {
     const res = await app.inject({ method: 'GET', url: '/v1/config' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({
-      featureFlags: { signup: false, myDistrict: false, articles: false, notifications: false },
-      settings: { 'policies.versions': { terms: '2026-12-01', privacy: '2026-12-01' }, 'states.voterInfoUrls': {} },
-    });
+    const body = res.json();
+    expect(body.featureFlags).toEqual({ signup: true, myDistrict: true, articles: false, notifications: false });
+    expect(Object.keys(body.settings).sort()).toEqual([
+      'contact.localOfficialsEmail',
+      'page.privacy',
+      'page.terms',
+      'policies.versions',
+      'states.voterInfoUrls',
+    ]);
+    expect(body.settings['policies.versions']).toEqual({ terms: '2026-12-17', privacy: '2026-12-17' });
+    expect(body.settings['contact.localOfficialsEmail']).toBe('support@newamericansystem.us');
+    expect(body.settings['page.terms'].markdown).toMatch(/^# New American System Terms of Service\n/);
+    expect(body.settings['page.privacy'].markdown).toContain('will never sell your personal information');
   });
 });
 

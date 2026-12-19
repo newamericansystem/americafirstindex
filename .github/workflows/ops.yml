@@ -230,7 +230,7 @@ jobs:
           echo "Saved $n file(s) to the mirror"
 
       - name: Close Postgres firewall
-        if: always()
+        if: always() && inputs.task != 'run-job'
         run: |
           if [ -n "${PG_SERVER:-}" ]; then
             az postgres flexible-server firewall-rule delete -g "$AZURE_RG" --server-name "$PG_SERVER" \

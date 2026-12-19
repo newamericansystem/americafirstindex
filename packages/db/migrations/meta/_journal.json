@@ -120,6 +120,13 @@
       "when": 1797608432484,
       "tag": "0016_email_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797638300951,
+      "tag": "0017_launch_content",
+      "breakpoints": true
     }
   ]
 }

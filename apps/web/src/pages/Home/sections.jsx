@@ -193,7 +193,7 @@ function Legislator({ chamber, title, district, missingText }) {
   ));
 }
 
-export function StateLegislatorsSection({ state, districts, unicameral }) {
+export function StateLegislatorsSection({ state, districts, unicameral, stateCode }) {
   const needAddress = 'Add your street address above to see this district.';
   return (
     <Section id="state" title="Your State Legislators">
@@ -201,6 +201,12 @@ export function StateLegislatorsSection({ state, districts, unicameral }) {
         <Legislator chamber={state.upper} title="State Senator" district={districts.sldu} missingText={needAddress} />
         {!unicameral && <Legislator chamber={state.lower} title="State Representative" district={districts.sldl} missingText={needAddress} />}
       </div>
+      {stateCode === 'NH' && districts.sldl && (
+        <p className="hm-muted hm-nh-floterial">
+          New Hampshire also elects floterial representatives, who share a seat across several House districts. They are
+          coming soon.
+        </p>
+      )}
       {state.endorsements?.length > 0 && (
         <>
           <h3 className="hm-subtitle">Endorsed in your state</h3>

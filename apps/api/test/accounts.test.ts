@@ -140,8 +140,8 @@ describe('POST /v1/auth/signup', () => {
     const rows = await app.db.select().from(consents).where(eq(consents.userId, user!.id));
     expect(rows.map((c) => [c.kind, c.version, c.granted]).sort()).toEqual([
       ['email_updates', null, true],
-      ['privacy', '2026-12-01', true],
-      ['terms', '2026-12-01', true],
+      ['privacy', '2026-12-17', true],
+      ['terms', '2026-12-17', true],
     ]);
     expect(rows.every((c) => c.ip && c.userAgent === 'vitest-agent')).toBe(true);
 
