@@ -240,4 +240,30 @@ describe('LocationPrompt', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(saved()).toBeNull();
   });
+
+  describe('device location', () => {
+    const stubGeo = (impl) => vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: vi.fn(impl) } });
+    const position = { coords: { longitude: -97.74, latitude: 30.27 } };
+
+    it('falls back to a coarse position when the precise one times out', async () => {
+      stubGeo((ok, fail, opts) => (opts.enableHighAccuracy ? fail({ code: 3 }) : ok(position)));
+      fetchMock.mockResolvedValueOnce(json(lookupResult({ precision: 'point' })));
+      const user = userEvent.setup();
+      render(<LocationPrompt version={VERSION} />);
+      await user.click(screen.getByRole('button', { name: /use my current location/i }));
+      await screen.findByText(/is this where you live/i);
+      expect(navigator.geolocation.getCurrentPosition).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ point: { lon: -97.74, lat: 30.27 } });
+    });
+
+    it('says how to turn location back on when it was refused, without asking again', async () => {
+      stubGeo((ok, fail) => fail({ code: 1 }));
+      const user = userEvent.setup();
+      render(<LocationPrompt version={VERSION} />);
+      await user.click(screen.getByRole('button', { name: /use my current location/i }));
+      expect(await screen.findByText(/location access is turned off/i)).toBeTruthy();
+      expect(navigator.geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
 });
