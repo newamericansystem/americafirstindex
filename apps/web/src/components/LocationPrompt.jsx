@@ -5,7 +5,12 @@ import { clearLocation, hasSourceParam, isKiosk, refreshSavedLocation, saveLocat
 import AddressFields, { readAddress } from './AddressFields';
 import './LocationPrompt.css';
 
-const GEO_TIMEOUT_MS = 10_000;
+const GEO_TIMEOUT_MS = 15_000;
+const GEO_DENIED = 1;
+
+function locate(options) {
+  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options));
+}
 
 function pct(share) {
   return `${Math.round(share * 100)}%`;
@@ -17,15 +22,26 @@ function errorMessage(err) {
   return err?.message || 'Something went wrong. Please try again.';
 }
 
-function currentPosition() {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error('Location is not available in this browser.'));
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lon: pos.coords.longitude, lat: pos.coords.latitude }),
-      () => reject(new Error("We couldn't get your location. Enter your zip code instead.")),
-      { enableHighAccuracy: true, timeout: GEO_TIMEOUT_MS, maximumAge: 0 },
-    );
-  });
+// Ask once for a precise fix; if that times out or finds nothing (common indoors and on laptops), settle for a coarse
+// or recently cached position. Only the first ask can prompt for permission, so a refusal is not asked again.
+async function currentPosition() {
+  if (!navigator.geolocation) throw new Error('Location is not available in this browser. Enter your zip code instead.');
+  let pos;
+  try {
+    pos = await locate({ enableHighAccuracy: true, timeout: GEO_TIMEOUT_MS, maximumAge: 60_000 });
+  } catch (err) {
+    if (err?.code === GEO_DENIED) {
+      throw new Error(
+        'Location access is turned off for this site. Allow it in your browser or device settings, or enter your zip code instead.',
+      );
+    }
+    try {
+      pos = await locate({ enableHighAccuracy: false, timeout: GEO_TIMEOUT_MS, maximumAge: 10 * 60_000 });
+    } catch {
+      throw new Error("We couldn't find your location. Enter your zip code instead.");
+    }
+  }
+  return { lon: pos.coords.longitude, lat: pos.coords.latitude };
 }
 
 function AddressForm({ zip, busy, onSubmit, autoFocus }) {
